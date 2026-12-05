@@ -23,7 +23,18 @@ type Props = {
   audioLevel?: number;
 };
 
-type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean };
+type Emote = 'wave'|'cheer'|'coffee';
+type EmoteEvent = {kind:Emote;id:string};
+type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean; emote?:Emote|null };
+const EMOTES: {kind:Emote;label:string}[] = [{kind:'wave',label:'Wave'},{kind:'cheer',label:'Cheer'},{kind:'coffee',label:'Coffee'}];
+function EmoteIcon({kind}:{kind:Emote}){
+ return <svg viewBox="0 0 24 24" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
+ {kind==='wave'?<><path d="M3 10h4V5h3v5h2V3h3v7h2V6h3v11h-3v4H8v-4H5v-3H3z" fill="#c99b60"/><path d="M7 11h3V8h2v5h3V6h2v8h2v3h-3v3H9v-4H6z" fill="#ffe3a9"/><path d="M2 3h3v2H2zM19 1h3v3h-3z" fill="#8cae80"/></>:kind==='cheer'?<><path d="M10 1h4v7h4v3h5v3h-7v4h-3v5h-3v-6H6v-3H1v-3h6V8h3z" fill="#d99a37"/><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="#fff1ad"/></>:<><path d="M3 9h15v3h4v7h-5v3H5v-3H3z" fill="#7c6045"/><path d="M5 10h11v8h-2v2H7v-2H5zM18 14h2v3h-2z" fill="#fff1cf"/><path d="M6 11h9v3H6z" fill="#9c6f48"/><path d="M7 2h2v5H7zM12 1h2v5h-2z" fill="#b3c6a0"/></>}
+ </svg>;
+}
+function EmoteBubble({kind,size}:{kind:Emote;size:number}){
+ return <g className="venue-emote-bubble" transform={`translate(0 ${-size-51})`} pointerEvents="none"><rect x="-18" y="-5" width="36" height="32" fill="#fff5da" stroke="#5d4b39" strokeWidth="2"/><path d="M-4 27h8l-4 6z" fill="#5d4b39"/><g transform="translate(-12 -1)"><EmoteIcon kind={kind}/></g></g>
+}
 
 function HomeIcon() {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
@@ -36,12 +47,13 @@ function ExploreIcon() {
   </svg>;
 }
 
-export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0, shared = false }: {
+export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0, shared = false, emote }: {
   place: SharedPlace;
   avatarUrl?: string | null;
   mood?: Props['mood'];
   audioLevel?: number;
   shared?: boolean;
+  emote?: EmoteEvent|null;
 }) {
   const [tick, setTick] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -53,8 +65,8 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const flip = walk.manual && walk.dir < 0;
   // Other players in this shared place: send where we are a few times a second, draw whoever else is here.
   const [others, setOthers] = useState<Visitor[]>([]);
-  const me = useRef({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
-  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving };
+  const me = useRef<{x:number;y:number;dir:number;moving:boolean;emote?:Emote;emoteNonce?:string}>({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
+  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving, emote:emote?.kind, emoteNonce:emote?.id };
   useEffect(() => {
     setOthers([]);
     if (!shared) return;
@@ -94,6 +106,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
         <rect x={-o.name.length * 3.6 - 6} y={-11} width={o.name.length * 7.2 + 12} height={15} fill="#fbefcf" stroke="#3a2e22" strokeWidth="2"/>
         <text textAnchor="middle" y="1" fontFamily="monospace" fontSize="11" fontWeight="700" fill="#3a2e22">{o.name}</text>
       </g>
+      {o.emote&&EMOTES.some(e=>e.kind===o.emote)&&<EmoteBubble kind={o.emote} size={size}/>}
     </g>)}
     <g transform={`translate(${walk.pos[0]} ${walk.pos[1]})${flip ? ' scale(-1 1)' : ''}`}>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
@@ -105,6 +118,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
             </svg>}
       </g>
     </g>
+    {shared&&emote&&<g transform={`translate(${walk.pos[0]} ${walk.pos[1]})`}><EmoteBubble kind={emote.kind} size={size}/></g>}
   </svg>;
 }
 
@@ -115,6 +129,9 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
   const [places, setPlaces] = useState<SharedPlace[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
+  const [emote,setEmote]=useState<EmoteEvent|null>(null);
+  useEffect(()=>{if(!emote)return;const t=window.setTimeout(()=>setEmote(null),2800);return()=>window.clearTimeout(t);},[emote]);
+  useEffect(()=>{if(!shared)setEmote(null);},[shared,currentId]);
   const [askJoin, setAskJoin] = useState(false);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -132,8 +149,8 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
       setStatus('ready');
     } catch { setStatus('error'); }
   }
-  function home() { setShared(false); setAskJoin(false); setCurrentId(null); setOpen(false); }
-  function visit(id: string) { setShared(false); setAskJoin(false); setCurrentId(id); setOpen(false); }
+  function home() { setEmote(null);setShared(false); setAskJoin(false); setCurrentId(null); setOpen(false); }
+  function visit(id: string) { setEmote(null);setShared(false); setAskJoin(false); setCurrentId(id); setOpen(false); }
   useEffect(() => {
     if (!open&&!askJoin) return;
     const close = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false);setAskJoin(false); } };
@@ -141,7 +158,7 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
     return () => window.removeEventListener('keydown', close);
   }, [open,askJoin]);
   return <>
-    {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared}/> : children}
+    {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared} emote={emote}/> : children}
     <div className="public-place-controls">
       {place ? <>
         <button type="button" className="public-place-button" onClick={home} aria-label="Go back home" title="Go back home"><HomeIcon/><span>Home</span></button>
@@ -161,6 +178,7 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
         </button>)}
         {place && <button type="button" className="public-place-option" onClick={home}><HomeIcon/><span>Go back home</span></button>}
       </section>}
+      {place&&shared&&!open&&!askJoin&&<div className="venue-emotes" aria-label="Shared venue emotes">{EMOTES.map(e=><button key={e.kind} type="button" title={e.label} aria-label={e.label} disabled={!!emote} onClick={()=>setEmote({kind:e.kind,id:crypto.randomUUID()})}><EmoteIcon kind={e.kind}/><span>{e.label}</span></button>)}</div>}
     </div>
   </>;
 }
