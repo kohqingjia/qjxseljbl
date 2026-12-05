@@ -186,6 +186,8 @@ def _public(state: dict) -> dict:
 
     out.pop("sprints", None)
     out["sprint"] = sprint.summary(state)
+    from . import home
+    out["home"] = home.summary(state)
     return world.decorate(out, state)
 
 
