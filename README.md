@@ -53,6 +53,8 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Gemini-generated personal room artwork and new realm themes, saved and reused
 - [ ] Coins, inventory, furniture shop and room customisation
 - [ ] Opt-in friend invitations, realm visits and shared activities
+- [ ] Shared real-world place catalog, demo office teleport and Home return (PR #7; integration pending)
+- [ ] Opt-in venue lookup and generated shared place art cached by canonical place ID
 
 ### Personal productivity and intelligence
 - [x] Live daily standup, editable task estimates and confirmed completion
