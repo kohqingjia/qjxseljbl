@@ -27,3 +27,17 @@ export function measuredVelocity(history:SprintHistoryRow[],today:string){
 export function elapsedSeconds(session:{elapsed:number;startedAt:number|null;duration:number},now:number){
  return Math.max(0,Math.min(session.duration,session.elapsed+(session.startedAt===null?0:Math.max(0,(now-session.startedAt)/1000))));
 }
+
+/** Server-owned contract in AGENTS.md -> Weekly sprint. */
+export type SprintSummary = {
+ id:string; start:string; end:string; today:string; daysLeft:number;
+ committed:boolean; goal:string|null; budgetMinutes:number|null; committedAt:string|null;
+ committedPoints:number|null; scopePoints:number; completedPoints:number; remainingPoints:number; percent:number;
+ remainingMinutes:number; plannedMinutes:number; focusMinutes:number;
+ activeQuestIds:string[]; completedQuestIds:string[]; carryOverQuestIds:string[];
+ days:{date:string;completedPoints:number;future:boolean}[];
+ estimateAccuracy:{samples:number;estimatedMinutes:number;actualMinutes:number;ratio:number|null}|null;
+ history:{id:string;start:string;end:string;goal:string|null;committedPoints:number;completedPoints:number}[];
+ velocity:{pointsPerWeek:number;sprintsObserved:number}|null; velocityNote:string|null;
+};
+export type SprintRetro = {summary:string;workloadAdjustment:string;estimateAdjustment:string;nextGoal:string;suggestedPoints:number};
