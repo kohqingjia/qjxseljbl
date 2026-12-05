@@ -244,6 +244,11 @@ full screen like an app.
 - **`POST /api/sprint/retro`** `{ player }` → `{ retro: { summary, workloadAdjustment, estimateAdjustment, nextGoal, suggestedPoints }, model, basedOn }` (2–5 s, `502 { error }` on failure). Gemini writes it from the measured facts only.
 - The voice sprite and quest suggestions are told the sprint numbers, goal and time budget, so plans stay realistic.
 
+### Photo logging (built)
+**`POST /api/activities/analyze-photo`** `{ player, photo: "data:image/jpeg;base64,…" }` → `{ summary, category, memoryTitle, candidateQuestIds: [id], confidence: "high|medium|low", model }` (2–5 s, `502 { error }`).
+Gemini looks at the photo and drafts the journal entry. It is read-only: nothing is saved or completed. Prefill the journal page, let the player edit, and only on confirm call
+`/api/activities/confirm` (with `questIds` the player kept ticked) and then the souvenir endpoint with the same `photo`. The journal page's `PhotoPicker.tsx` already does this.
+
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
 → `{ state, memory }`, where `memory.souvenir` becomes

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
 import PhotoPicker from './PhotoPicker';
+import SprintPlanner from './SprintPlanner';
 import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
@@ -15,7 +16,7 @@ type Priority = 'high'|'medium'|'low';
 type DraftQuest = { title:string; category:Category; effort:number; minutes:number; priority:Priority };
 type Quest = DraftQuest & { id:string; status:'active'|'done'; day:string; rewardXp:number };
 type Memory = { id:string; title:string; category:Category; note:string; date:string; questIds:string[]; souvenir:{kind:string;emoji:string;label:string;imageUrl?:string} };
-type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[];profile?:Profile;world?:World};
+type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[];profile?:Profile;world?:World; sprint?:import('./sprintMetrics').SprintSummary};
 type Activity = {summary:string;category:Category;questIds:string[];questTitles:string[];memoryTitle:string};
 type Preview = {kind:'quests';quests:DraftQuest[]} | {kind:'activity';activity:Activity};
 type VoiceState = 'idle'|'connecting'|'listening'|'speaking'|'closed';
@@ -101,6 +102,7 @@ export default function App(){
  const [confirmReset,setConfirmReset]=useState(false);
  const [trackerOpen,setTrackerOpen]=useState(true);
  const [boardOpen,setBoardOpen]=useState(false);
+ const [sprintOpen,setSprintOpen]=useState(false);
  const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
@@ -222,6 +224,7 @@ export default function App(){
    </div>
    {fx&&fx.xp>0&&<div key={fx.key} className="xp-gain" role="status">+{fx.xp} XP</div>}
    <WorldClock/>
+   {loaded&&state.sprint&&<button className="sprint-chip" onClick={()=>setSprintOpen(true)} aria-label="Open weekly sprint">Sprint {state.sprint.completedPoints}/{state.sprint.committedPoints??state.sprint.scopePoints} pts</button>}
   </div>
 
   <div className="hud hud-tr">
@@ -271,6 +274,7 @@ export default function App(){
      {!confirmReset?<>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly sprint</button>
       <HandsFreeMenuItem control={handsFree}/>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
@@ -286,6 +290,7 @@ export default function App(){
 
   {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);noteRoomOffer(r);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
 
+  {sprintOpen&&<SprintPlanner player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onClose={()=>setSprintOpen(false)} onOpenQuests={()=>{setSprintOpen(false);setBoardOpen(true);}} onPlan={()=>{setSprintOpen(false);if(running)session.current?.sendText('Help me plan my week.');else startVoice();}}/>}
   {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
 
   {memoryCard&&<div className="overlay" onClick={()=>setOpenMemory(null)}><section className="panel memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-heading" onClick={e=>e.stopPropagation()}>
@@ -309,7 +314,7 @@ export default function App(){
     {quests.some(q=>q.status==='active')&&<span className="label">Quests finished</span>}
     {quests.filter(q=>q.status==='active').map(q=><label key={q.id} className="quest-match"><input type="checkbox" disabled={busy} checked={preview.activity.questIds.includes(q.id)} onChange={e=>patchActivity({questIds:e.target.checked?[...preview.activity.questIds,q.id]:preview.activity.questIds.filter(id=>id!==q.id)})}/>{q.title}</label>)}
     <label htmlFor="memory-title">Memory title (optional)</label><input id="memory-title" className="field" maxLength={60} value={preview.activity.memoryTitle} disabled={busy} onChange={e=>patchActivity({memoryTitle:e.target.value})} placeholder="Ramen night"/>
-    <PhotoPicker disabled={busy} onChange={p=>{memoryPhoto.current=p;}}/>
+    <PhotoPicker disabled={busy} player={player} onChange={p=>{memoryPhoto.current=p;}} onDraft={d=>patchActivity({summary:preview.activity.summary.trim()?preview.activity.summary:d.summary,category:category(d.category),memoryTitle:preview.activity.memoryTitle.trim()?preview.activity.memoryTitle:d.memoryTitle,questIds:[...new Set([...preview.activity.questIds,...d.candidateQuestIds])]})}/>
    </div>}
    <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
   </section></div>}

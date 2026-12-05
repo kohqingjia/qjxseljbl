@@ -410,3 +410,46 @@ def set_quest_location(body: QuestLocation):
             quest.pop("location", None)
         _save(state)
         return {"state": _public(state), "quest": quest}
+
+
+class PhotoIn(BaseModel):
+    player: str
+    photo: str = Field(max_length=8_000_000, description="JPEG/PNG/WebP data URL, downscaled to ~1024 px")
+
+
+@router.post("/activities/analyze-photo")
+def analyze_photo(body: PhotoIn):
+    """Gemini looks at a photo and drafts a log entry. Read-only: nothing is saved and nothing is completed until the player confirms."""
+    from .game import text_client
+
+    part = _decode_photo(body.photo)
+    with _lock:
+        state = _get(body.player)
+        active = [{"id": q["id"], "title": q["title"], "category": q["category"]} for q in state["quests"] if q["status"] == "active"]
+    from google.genai import types
+
+    prompt = (
+        "This photo was taken by the player of Daylings, a cosy life-sim, to log something they just did in real life.\n"
+        "Describe only what is visibly there. Write: summary (one first-person sentence of what they probably did, under 18 words, "
+        "hedged if unsure), category, memoryTitle (2-4 words, like a keepsake name), and candidateQuestIds: ids of the player's "
+        "active quests that this photo plausibly completes (empty if none clearly match; never guess). "
+        "Also confidence: high, medium or low. Do not identify people, read out personal details, or mention prices or amounts.\n"
+        f"Active quests (JSON): {json.dumps(active)}"
+    )
+    schema = {"type": "OBJECT", "properties": {
+        "summary": {"type": "STRING"}, "category": {"type": "STRING", "enum": list(CATEGORIES)}, "memoryTitle": {"type": "STRING"},
+        "candidateQuestIds": {"type": "ARRAY", "items": {"type": "STRING"}}, "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]}},
+        "required": ["summary", "category", "memoryTitle", "candidateQuestIds", "confidence"]}
+    last = None
+    for model in TEXT_MODELS:
+        try:
+            res = text_client().models.generate_content(
+                model=model, contents=[types.Content(role="user", parts=[part, types.Part.from_text(text=prompt)])],
+                config={"response_mime_type": "application/json", "response_schema": schema})
+            d = json.loads(res.text)
+            ids = {q["id"] for q in active}
+            return {"summary": str(d["summary"])[:300], "category": _clean_category(d["category"]), "memoryTitle": str(d["memoryTitle"])[:60],
+                    "candidateQuestIds": [i for i in d.get("candidateQuestIds", []) if i in ids], "confidence": d.get("confidence", "low"), "model": model}
+        except Exception as exc:
+            last = exc
+    return Response(json.dumps({"error": f"Could not read the photo: {str(last)[:160]}"}), status_code=502, media_type="application/json")
