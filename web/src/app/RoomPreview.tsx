@@ -1,32 +1,32 @@
+import { useEffect, useRef, useState } from 'react';
+
 export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
-// Temporary, original vector pixel-art concept. Edsel's final world module
-// can replace this component without changing the QJ app shell.
-function Pip({ mood, audioLevel }: { mood: SpriteMood; audioLevel: number }) {
-  return <g className={'mochi-sprite mood-' + mood} shapeRendering="crispEdges">
-    <ellipse cx="48" cy="104" rx="40" ry="8" fill="#544d38" opacity=".22"/>
-    <g className="mochi-body">
-      <path d="M73 63H88V54H98V62H104V81H96V92H77Z" fill="#57422f"/>
-      <path d="M77 68H89V59H95V68H99V80H92V87H77Z" fill="#cf8251"/>
-      <path d="M93 59H96V68H99V76H92V70H88V65H93Z" fill="#f9dfae"/>
-      <path d="M26 53H69V62H77V88H71V100H58V92H39V100H25V91H19V65H26Z" fill="#57422f"/>
-      <path d="M29 57H66V66H72V86H67V94H58V87H39V94H29V85H24V68H29Z" fill="#da9360"/>
-      <path d="M37 66H59V89H37Z" fill="#fbe7b8"/>
-      <path d="M20 58H75V65H67V72H56V66H20Z" fill="#405d45"/>
-      <path d="M25 58H70V63H55V67H25Z" fill="#8db280"/>
-      <path d="M52 67H64V80H58V76H52Z" fill="#638a61"/>
-      <path d="M9 10H22V16H31V22H65V15H73V9H86V37H91V51H84V62H71V66H24V61H11V52H5V35H9Z" fill="#57422f"/>
-      <path d="M14 16H21V22H29V28H67V22H75V15H81V39H86V50H80V57H68V61H27V56H16V49H10V37H14Z" fill="#e5a16b"/>
-      <path d="M16 20H21V27H26V34H16Z M77 20H82V34H71V27H77Z" fill="#f3c8a2"/>
-      <path d="M14 44H27V49H36V54H59V49H70V44H82V53H76V59H64V62H30V59H20V53H14Z" fill="#fff0cb"/>
-      <path d="M28 36H36V44H28Z M60 36H68V44H60Z" fill="#483b2d"/>
-      <path d="M30 36H33V39H30Z M62 36H65V39H62Z" fill="#fff5dc"/>
-      <path d="M44 47H52V52H44Z" fill="#483b2d"/>
-      {mood === 'talking' ? <rect className="mouth-talk" x="44" y="55" width="8" height={Math.max(2, Math.min(8, 2 + audioLevel * 20))} fill="#784a37"/> : <path d="M45 55H51V58H45Z" fill="#784a37"/>}
-      <path d="M19 49H26V52H19Z M71 49H78V52H71Z" fill="#e99d91"/>
-    </g>
-    {mood === 'celebrating' && <g className="sprite-sparkles" fill="#f7cc67"><path d="M-8 22H-3V17H2V22H7V27H2V32H-3V27H-8Z"/><path d="M91 9H96V4H101V9H106V14H101V19H96V14H91Z"/><rect x="106" y="39" width="6" height="6"/></g>}
-    {mood === 'listening' && <g fill="#f9f3d7"><rect x="101" y="20" width="5" height="5"/><rect x="110" y="14" width="5" height="5"/><rect x="110" y="30" width="5" height="5"/></g>}
+// The 112px cells in the shared transparent atlas are reused in the game
+// and asset workbench; the model audio meter controls the mouth frame.
+function Pip({ mood, audioLevel, spot }: { mood: SpriteMood; audioLevel: number; spot: string }) {
+  const prevSpot=useRef(spot);
+  const [walking,setWalking]=useState(false);
+  const [direction,setDirection]=useState(1);
+  const [tick,setTick]=useState(0);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setTick(v=>(v+1)%60),180);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  useEffect(()=>{
+    const from=prevSpot.current;prevSpot.current=spot;
+    if(from===spot)return;
+    setDirection(spotPosition(spot)[0]<spotPosition(from)[0]?-1:1);
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    setWalking(true);
+    const timer=window.setTimeout(()=>{setWalking(false);setDirection(1);},1100);
+    return ()=>window.clearTimeout(timer);
+  },[spot]);
+  const frame=mood==='celebrating'?6:walking?4+tick%2:mood==='talking'?(audioLevel>.035?3:0):mood==='listening'?2:tick%24===23?1:0;
+  return <g transform={direction<0?'translate(112 0) scale(-1 1)':undefined}>
+    <svg width="112" height="112" viewBox={(frame*112)+' 0 112 112'} overflow="hidden">
+      <image href="/daylings/pip-frames.svg" width="896" height="112" style={{imageRendering:'pixelated'}}/>
+    </svg>
   </g>;
 }
 
@@ -36,7 +36,7 @@ export function spotPosition(spot: string): [number, number] {
 
 export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; spot?: string; audioLevel?: number }) {
   const position = spotPosition(spot);
-  return <svg className="room-art" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
+  return <svg className="room-art" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip, a human chibi adventurer in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
       <pattern id="wall" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cad7ba"/><path d="M0 0H40M0 0V40" stroke="#b4c3a4" strokeWidth="1" opacity=".42"/><rect x="20" y="19" width="2" height="2" fill="#abbf9a" opacity=".5"/></pattern>
       <pattern id="floor" width="84" height="30" patternUnits="userSpaceOnUse"><rect width="84" height="30" fill="#dfbd91"/><path d="M0 29H84M42 0V29" stroke="#c49c71" strokeWidth="2" opacity=".65"/><path d="M7 9H28M54 19H75" stroke="#eed2ac" strokeWidth="3" opacity=".7"/></pattern>
@@ -119,7 +119,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
-    <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`}}><Pip mood={mood} audioLevel={audioLevel}/></g>
+    <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`}}><Pip mood={mood} audioLevel={audioLevel} spot={spot}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
 }

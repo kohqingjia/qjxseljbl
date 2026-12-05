@@ -59,7 +59,7 @@ const GEAR='M6 1h4v2h2v1h1v2h2v4h-2v2h-1v1h-2v2H6v-2H4v-1H3v-2H1V6h2V4h1V3h2zM6 
 const MIC='M6 1h4v8H6zM4 7h1v3h6V7h1v4H9v2h2v1H5v-1h2v-2H4z';
 const CROSS='M3 4h1V3h1v1h1v1h1v1h2V5h1V4h1V3h1v1h1v1h-1v1h-1v1h-1v2h1v1h1v1h1v1h-1v1h-1v-1h-1v-1h-1v-1H7v1H6v1H5v1H4v1H3v-1H2v-1h1v-1h1v-1h1V7H4V6H3V5H2V4z';
 const TICK='M12 3h2v2h-1v2h-1v2h-1v2h-1v2H7v-2H5V9H3V7h2v2h2V9h1V7h1V5h1V4h2z';
-function Portrait(){return <svg viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true"><path d="M4 5h6v5h12V5h6v16h-4v6H8v-6H4z" fill="#9a674a"/><path d="M6 7h4v6h12V7h4v13h-4v5H10v-5H6z" fill="#e6a36d"/><path d="M9 19h14v6H9z" fill="#fff0cf"/><path d="M10 14h3v3h-3zm9 0h3v3h-3zM15 20h2v2h-2z" fill="#44382c"/></svg>;}
+function Portrait(){return <svg viewBox="0 0 80 80" aria-hidden="true"><image href="/daylings/pip-portrait.svg" width="80" height="80"/></svg>;}
 const LIST='M2 3h2v2H2zM6 3h8v2H6zM2 7h2v2H2zM6 7h8v2H6zM2 11h2v2H2zM6 11h8v2H6z';
 const GEM='M4 3h8v1h2v3h-1v2h-1v2h-1v2H9v1H7v-1H6v-2H5V9H4V7H3V4h1z';
 const PLUS='M7 3h2v4h4v2H9v4H7V9H3V7h4z';
@@ -251,6 +251,7 @@ export default function App(){
     {menuOpen&&<div className="panel menu">
      {!confirmReset?<>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
+      <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
      </>:<>
       <p className="menu-ask">Reset the room, quests and memories?</p>
