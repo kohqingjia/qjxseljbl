@@ -4,7 +4,7 @@ export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
 // Temporary, original vector pixel-art concept. Edsel's final world module
 // can replace this component without changing the QJ app shell.
-function Mochi({ mood }: { mood: SpriteMood }) {
+function Pip({ mood, audioLevel }: { mood: SpriteMood; audioLevel: number }) {
   return <g className={'mochi-sprite mood-' + mood} shapeRendering="crispEdges">
     <ellipse cx="48" cy="104" rx="40" ry="8" fill="#544d38" opacity=".22"/>
     <g className="mochi-body">
@@ -24,7 +24,7 @@ function Mochi({ mood }: { mood: SpriteMood }) {
       <path d="M28 36H36V44H28Z M60 36H68V44H60Z" fill="#483b2d"/>
       <path d="M30 36H33V39H30Z M62 36H65V39H62Z" fill="#fff5dc"/>
       <path d="M44 47H52V52H44Z" fill="#483b2d"/>
-      {mood === 'talking' ? <rect className="mouth-talk" x="44" y="55" width="8" height="5" fill="#784a37"/> : <path d="M45 55H51V58H45Z" fill="#784a37"/>}
+      {mood === 'talking' ? <rect className="mouth-talk" x="44" y="55" width="8" height={Math.max(2, Math.min(8, 2 + audioLevel * 20))} fill="#784a37"/> : <path d="M45 55H51V58H45Z" fill="#784a37"/>}
       <path d="M19 49H26V52H19Z M71 49H78V52H71Z" fill="#e99d91"/>
     </g>
     {mood === 'celebrating' && <g className="sprite-sparkles" fill="#f7cc67"><path d="M-8 22H-3V17H2V22H7V27H2V32H-3V27H-8Z"/><path d="M91 9H96V4H101V9H106V14H101V19H96V14H91Z"/><rect x="106" y="39" width="6" height="6"/></g>}
@@ -32,8 +32,9 @@ function Mochi({ mood }: { mood: SpriteMood }) {
   </g>;
 }
 
-export default function RoomPreview({ mood, memoryCount }: { mood: SpriteMood; memoryCount: number }) {
-  return <svg className="room-art" viewBox="0 0 720 440" role="img" aria-label="Mochi the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
+export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; memoryCount: number; spot?: string; audioLevel?: number }) {
+  const position = spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
+  return <svg className="room-art" viewBox="0 0 720 440" role="img" aria-label="Pip the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
       <pattern id="wall" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cad7ba"/><path d="M0 0H40M0 0V40" stroke="#b4c3a4" strokeWidth="1" opacity=".42"/><rect x="20" y="19" width="2" height="2" fill="#abbf9a" opacity=".5"/></pattern>
       <pattern id="floor" width="84" height="30" patternUnits="userSpaceOnUse"><rect width="84" height="30" fill="#dfbd91"/><path d="M0 29H84M42 0V29" stroke="#c49c71" strokeWidth="2" opacity=".65"/><path d="M7 9H28M54 19H75" stroke="#eed2ac" strokeWidth="3" opacity=".7"/></pattern>
@@ -120,7 +121,7 @@ export default function RoomPreview({ mood, memoryCount }: { mood: SpriteMood; m
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
-    <g transform="translate(305 246)"><Mochi mood={mood}/></g>
+    <g className="sprite-position" style={{transform: `translate(${position[0]}px, ${position[1]}px)`}}><Pip mood={mood} audioLevel={audioLevel}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
 }
