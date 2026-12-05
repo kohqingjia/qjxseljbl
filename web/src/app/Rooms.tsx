@@ -155,7 +155,7 @@ function RoomScene({ room, state, mood, audioLevel }: { room: Room; state: Rooms
   const quests = (state.quests ?? []).filter(q => q.status === 'done' && inRoom(q.category)).slice().reverse();
   const count = memories.length + quests.length;
   return <>
-    <svg className="room-scene" onPointerDown={e => tapRef.current?.(e)} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
+    <svg className="room-scene" data-template={room.template} onPointerDown={e => tapRef.current?.(e)} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
       {artFailed
         ? <><image href="/daylings/room-reference.svg" width="720" height="440" /><rect width="720" height="440" fill={m.tint} opacity=".28" /></>
         : <image href={'/daylings/rooms/' + room.template + '.svg'} width="720" height="440" onError={() => setArtFailed(true)} />}

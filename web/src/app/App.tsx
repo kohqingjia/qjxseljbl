@@ -9,7 +9,8 @@ import { initGoogle } from './googleLink';
 import { GoogleMenuItem } from './Workspace';
 import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
-import { FurniturePanel, HomeSync } from './Furniture';
+import { FurniturePanel, HomeSync, type HomeSummary } from './Furniture';
+import { HomeHotspots, RewardChest, type HomeGrowth } from './LivingWorld';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
 import { WorldClock, WorldSync } from './WorldLayer';
 import type { Profile, World } from './playerStore';
@@ -21,7 +22,7 @@ type Priority = 'high'|'medium'|'low';
 type DraftQuest = { title:string; category:Category; effort:number; minutes:number; priority:Priority };
 type Quest = DraftQuest & { id:string; status:'active'|'done'; day:string; rewardXp:number };
 type Memory = { id:string; title:string; category:Category; note:string; date:string; questIds:string[]; souvenir:{kind:string;emoji:string;label:string;imageUrl?:string} };
-type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[];profile?:Profile;world?:World; sprint?:import('./sprintMetrics').SprintSummary};
+type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[];profile?:Profile;world?:World; sprint?:import('./sprintMetrics').SprintSummary;home?:HomeSummary;stats?:{attributes?:HomeGrowth['attributes']}};
 type Activity = {summary:string;category:Category;questIds:string[];questTitles:string[];memoryTitle:string};
 type Preview = {kind:'quests';quests:DraftQuest[]} | {kind:'activity';activity:Activity};
 type VoiceState = 'idle'|'connecting'|'listening'|'speaking'|'closed';
@@ -108,14 +109,23 @@ export default function App(){
  const [confirmReset,setConfirmReset]=useState(false);
  const [trackerOpen,setTrackerOpen]=useState(true);
  const [boardOpen,setBoardOpen]=useState(false);
- const [sprintOpen,setSprintOpen]=useState(false);
+ const [sprintOpen,setSprintOpen]=useState<false|'plan'|'focus'|'velocity'>(false);
  const [deskOpen,setDeskOpen]=useState(false);
  useEffect(()=>{void initGoogle();},[]);
  const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [decorOpen,setDecorOpen]=useState(false);
+ const [newFurniture,setNewFurniture]=useState<string[]>([]);
+ const [cameraFirst,setCameraFirst]=useState(false);
  const [buddyOpen,setBuddyOpen]=useState(false);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
+ const [shelfZoom,setShelfZoom]=useState(false);
+ useEffect(()=>{if(!openMemory)setShelfZoom(false);},[openMemory]);
+ // At home the camera pushes in on the shelf first; in any other scene the shelf is just a pop-up.
+ function openShelf(){const id=memories[memories.length-1]?.id;if(!id)return;const away=!!document.querySelector('.room-scene,.public-place-art');const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(away||calm){setOpenMemory(id);return;}setShelfZoom(true);window.setTimeout(()=>setOpenMemory(id),520);}
+ // Any memory still showing the plain emoji (for example ones that came from calendar quests) gets its own Gemini-drawn trophy, a few per visit.
+ const drawn=useRef(new Set<string>());const drawing=useRef(false);
+ useEffect(()=>{if(!loaded||drawing.current||drawn.current.size>=6)return;const m=[...memories].reverse().find(x=>!x.souvenir?.imageUrl&&!drawn.current.has(x.id));if(!m)return;drawn.current.add(m.id);drawing.current=true;void makeSouvenir(m.id).finally(()=>{drawing.current=false;});});
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
  const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
  const [fx,setFx]=useState<{key:number;xp:number;level:number|null}|null>(null);
@@ -129,7 +139,7 @@ export default function App(){
  const displayQuests=daily;
  const completed=displayQuests.filter(q=>q.status==='done').length;
  const mood:SpriteMood=celebrating?'celebrating':voiceState==='speaking'?'talking':voiceState==='listening'?'listening':'idle';
- function applyState(next:GameState){stateRef.current=next;setState(next);}
+ function applyState(next:GameState){const old=stateRef.current; if(old.playerId===next.playerId&&old.home&&next.home){const unlocked=new Set(old.home.items.filter(i=>i.unlocked).map(i=>i.id));const newly=next.home.items.filter(i=>i.unlocked&&!unlocked.has(i.id));if(newly.length)setNewFurniture(names=>[...new Set([...names,...newly.map(i=>i.name)])]);} stateRef.current=next;setState(next);}
  async function refreshConfig(){try{const cfg=await api<VoiceConfig>('/api/live-config'+query);setVoiceConfig(cfg);}catch(e){setError(errText(e));}}
  async function load(){setError('');try{const next=await api<GameState>('/api/state'+query);applyState(next);setLoaded(true);await refreshConfig();}catch(e){setError(errText(e));}}
  useEffect(()=>{let alive=true;const path='/voice/live-client.js';import(/* @vite-ignore */ path).then(m=>{if(alive){ctor.current=m.LiveSession;void load();}}).catch(e=>{if(alive)setError('Voice module could not load: '+errText(e));});return()=>{alive=false;session.current?.stop();session.current=null;};},[]);
@@ -169,8 +179,8 @@ export default function App(){
    void s.start().catch(e=>{if(current()){setError(errText(e));stopVoice();}});
  }
  function sendTyped(e:FormEvent){e.preventDefault();if(!typed.trim()||!session.current?.ready)return;session.current.sendText(typed.trim());setTyped('');}
- function cancel(){if(busyRef.current)return;setPreview(null);session.current?.sendText('[The player dismissed the card.]');}
- function manualActivity(q?:Quest){setPreview({kind:'activity',activity:{summary:q?'Completed '+q.title:'',category:q?.category??'other',questIds:q?[q.id]:[],questTitles:[],memoryTitle:''}});}
+ function cancel(){if(busyRef.current)return;memoryPhoto.current=null;setCameraFirst(false);setPreview(null);session.current?.sendText('[The player dismissed the card.]');}
+ function manualActivity(q?:Quest,photoFirst=false){if(busyRef.current)return;memoryPhoto.current=null;setCameraFirst(photoFirst);setPreview({kind:'activity',activity:{summary:q?'Completed '+q.title:'',category:q?.category??'other',questIds:q?[q.id]:[],questTitles:[],memoryTitle:''}});}
  async function confirm(e:FormEvent){
    e.preventDefault();if(!preview||busyRef.current||!loaded)return;
    if(preview.kind==='quests'&&preview.quests.some(q=>!q.title.trim())){setError('Give every quest a title.');return;}
@@ -183,21 +193,22 @@ export default function App(){
        session.current?.sendText('[The player confirmed the quests. '+result.added.length+' added.]');
      }else{
        const a=preview.activity;
+       const selectedPhoto=memoryPhoto.current??undefined;
        // Titles from the voice tool go to the server, except ones matching a quest the player unticked on the page.
        const unticked=stateRef.current.quests.filter(q=>q.status==='active'&&!a.questIds.includes(q.id)).map(q=>norm(q.title));
        const questTitles=a.questTitles.filter(t=>{const n=norm(t);return n&&!unticked.some(u=>u===n||u.includes(n)||n.includes(u));});
        const result=await api<{state:GameState;reward:Reward|null;duplicate:boolean}>('/api/activities/confirm',{player,summary:a.summary.trim(),category:a.category,questTitles,questIds:a.questIds,memoryTitle:a.memoryTitle.trim()||undefined});
-       applyState(result.state);setPreview(null);noteRoomOffer(result);
+       applyState(result.state);memoryPhoto.current=null;setCameraFirst(false);setPreview(null);noteRoomOffer(result);
        if(result.duplicate){setMessage('That moment is already logged. No extra XP was awarded.');session.current?.sendText('[The activity was already logged. No additional reward.]');}
-       else if(result.reward)playReward(result.reward);
+       else if(result.reward)playReward(result.reward,selectedPhoto);
      }
      void refreshConfig();
    }catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}
  }
- function playReward(r:Reward){setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
+ function playReward(r:Reward,photo?:string){setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id,photo);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
  async function tomorrow(){const n=++suggestionSeq.current;setSuggestion(null);setSuggesting(true);try{const s=await api<Suggestion>('/api/suggestion'+query);if(n===suggestionSeq.current)setSuggestion(s);}catch(e){if(n===suggestionSeq.current)setError(errText(e));}finally{if(n===suggestionSeq.current)setSuggesting(false);}}
- async function makeSouvenir(id:string){const w=worldSeq.current;const photo=memoryPhoto.current??undefined;memoryPhoto.current=null;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player,photo});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
- async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
+ async function makeSouvenir(id:string,photo?:string){const w=worldSeq.current;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player,photo});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
+ async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;memoryPhoto.current=null;setCameraFirst(false);applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setNewFurniture([]);setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
  function patchQuest(i:number,patch:Partial<DraftQuest>){setPreview(p=>p?.kind==='quests'?{...p,quests:p.quests.map((q,j)=>j===i?{...q,...patch}:q)}:p);}
  function patchActivity(patch:Partial<Activity>){setPreview(p=>p?.kind==='activity'?{...p,activity:{...p.activity,...patch}}:p);}
  const handsFree=useHandsFree(startVoice,running,loaded&&!!voiceConfig,setError);
@@ -217,15 +228,16 @@ export default function App(){
    ?<img key={m.souvenir.imageUrl} className="souvenir-img" src={m.souvenir.imageUrl} alt="" draggable={false} onError={()=>setBrokenArt(b=>({...b,[m.id]:true}))}/>
    :<span className={big?'souvenir-emoji big':'souvenir-emoji'} aria-hidden="true">{m.souvenir.emoji}</span>;
  return <div className="game">
-  <div className="stage"><RoomStage player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} mood={mood} audioLevel={modelLevel}><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
-   <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel}/>
+  <div className={'stage'+(shelfZoom?' shelf-zoom':'')}><RoomStage player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} mood={mood} audioLevel={modelLevel}><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
+   <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel} growth={{level:sprite.level,theme:state.profile?.homeTheme?.key,attributes:state.stats?.attributes,memoryCount:memories.length}}/>
+   <HomeHotspots disabled={!loaded||busy||!!preview} onFocus={()=>setSprintOpen('focus')} onJournal={()=>setSheetTab('journal')} onReflect={()=>setSprintOpen('velocity')} onMail={()=>setDeskOpen(true)} onCamera={()=>manualActivity(undefined,true)}/>
    {shelf.map((m,i)=><button key={m.id} className={'souvenir'+(m.id===freshMemory?' drop':'')} style={{left:SHELF_SLOTS[i]/7.2+'%'}} aria-label={'Memory: '+m.title} title={m.title} onClick={()=>setOpenMemory(m.id)}>{art(m)}</button>)}
    {(suggesting||suggestion)&&<div className="thought" role="status" style={{left:(pipAt[0]+48)/7.2+'%',top:(pipAt[1]-34)/4.4+'%'}}>
      {suggesting?<p className="thought-dots">…</p>:<><p><b>Tomorrow:</b> {suggestion?.suggestion}</p>{suggestion?.reason&&<small>{suggestion.reason}</small>}</>}
      <button className="thought-close" aria-label="Dismiss thought" onClick={()=>{suggestionSeq.current++;setSuggesting(false);setSuggestion(null);}}><Pixel d={CROSS} size={12}/></button>
    </div>}
    <RoomPortals state={state}/>
-  </PublicPlaceTravel></RoomStage></div>
+  </PublicPlaceTravel></RoomStage>{fx&&fx.xp>0&&<RewardChest key={fx.key} xp={fx.xp} stamp={fx.key}/>}</div>
 
   <WorldSync world={state.world} profile={state.profile}/>
   <div className="hud hud-tl panel">
@@ -237,7 +249,7 @@ export default function App(){
    </div>
    {fx&&fx.xp>0&&<div key={fx.key} className="xp-gain" role="status">+{fx.xp} XP</div>}
    <WorldClock/>
-   {loaded&&state.sprint&&<button className="sprint-chip" onClick={()=>setSprintOpen(true)} aria-label="Open weekly adventure">Adventure {state.sprint.completedPoints}/{state.sprint.committedPoints??state.sprint.scopePoints} EP</button>}
+   {loaded&&state.sprint&&<button className="sprint-chip" onClick={()=>setSprintOpen('plan')} aria-label="Open weekly adventure">Adventure {state.sprint.completedPoints}/{state.sprint.committedPoints??state.sprint.scopePoints} EP</button>}
   </div>
 
   <div className="hud hud-tr">
@@ -257,11 +269,13 @@ export default function App(){
    {error&&!preview&&<div className="panel hud-error" role="alert"><span>{error}</span><button className="btn small" onClick={()=>{setError('');if(!loaded)void load();}}>{loaded?'Dismiss':'Retry'}</button></div>}
    {toastMemory&&toast&&<button key={toast.key} className="panel unlock" onClick={()=>{setOpenMemory(toastMemory.id);setToast(null);}}><span className="unlock-art">{art(toastMemory,true)}</span><span className="unlock-text"><small>Collectible unlocked</small><b>{toastMemory.title}</b><i>+{toast.xp} XP</i></span></button>}
    <AchievementToast state={state} onOpen={()=>setSheetTab('achievements')}/>
+   {newFurniture.length>0&&<button className="panel lw-furniture-alert" disabled={busy||!!preview} onClick={()=>{setNewFurniture([]);setDecorOpen(true);}}><span aria-hidden="true">✦</span><span><b>New furniture unlocked!</b><small>{newFurniture.join(", ")} · Decorate →</small></span></button>}
   </div>
   {fx?.level&&<div key={fx.key} className="level-banner" role="status"><span>LEVEL {fx.level}</span></div>}
 
   <div className="hud hud-bottom">
    <div className={'panel dialogue'+(chatMin?' min':'')} onClick={()=>setChatMin(false)} title={chatMin?'Show what '+sprite.name+' said':undefined}>
+    <button className="lw-chat-toggle" type="button" aria-label={chatMin?"Expand dialogue":"Minimise dialogue"} onClick={e=>{e.stopPropagation();setChatMin(v=>!v);}}>{chatMin?"＋":"−"}</button>
     <div className="portrait"><AvatarPortrait><Portrait/></AvatarPortrait></div>
     <div className="dialogue-body">
      <div className="nameplate">{sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>
@@ -276,7 +290,7 @@ export default function App(){
   <nav className="dock" aria-label="Game controls">
    <button className="dock-btn" aria-expanded={boardOpen} disabled={!loaded} onClick={()=>setBoardOpen(true)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
    <button className="dock-btn" disabled={!loaded} aria-haspopup="dialog" onClick={()=>setSheetTab('character')}><Pixel d={PERSON} size={24}/><span>Stats</span></button>
-   <button className="dock-btn" disabled={!memories.length} onClick={()=>setOpenMemory(memories[memories.length-1].id)}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
+   <button className="dock-btn" disabled={!memories.length} onClick={openShelf}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
    {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
    {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span><HandsFreeEar control={handsFree}/></button>
    :<div className={'talk live '+voiceState} role="status"><span>{voiceState==='connecting'?'Waking…':voiceState==='speaking'?'Speaking':muted?'Muted':'Listening'}</span><span className="meter"><span style={{transform:'scaleX('+Math.min(1,(voiceState==='speaking'?modelLevel:muted?0:micLevel)*3.5)+')'}}/></span></div>}
@@ -287,10 +301,11 @@ export default function App(){
     {menuOpen&&<div className="panel menu">
      {!confirmReset?<>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
+      <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity(undefined,true);}}>Camera check-in</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
-      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDecorOpen(true);}}>Decorate home</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setNewFurniture([]);setDecorOpen(true);}}>Decorate home{newFurniture.length>0?" ✦":""}</button>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);setBuddyOpen(true);}}>Buddy List</button>
-      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly Adventure</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen('plan');}}>Weekly Adventure</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDeskOpen(true);}}>Mailbox and calendar</button>
       <GoogleMenuItem/>
       <HandsFreeMenuItem control={handsFree}/>
@@ -309,7 +324,7 @@ export default function App(){
   {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);noteRoomOffer(r);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
 
   {deskOpen&&<Workspace player={player} onClose={()=>setDeskOpen(false)} onError={setError} onReview={qs=>{setDeskOpen(false);setPreview({kind:'quests',quests:qs.map(q=>({title:q.title,category:category(q.category),effort:q.effort,minutes:q.minutes,priority:q.priority}))});}}/>}
-  {sprintOpen&&<SprintPlanner player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onClose={()=>setSprintOpen(false)} onOpenQuests={()=>{setSprintOpen(false);setBoardOpen(true);}} onPlan={()=>{setSprintOpen(false);if(running)session.current?.sendText('Help me plan my week.');else startVoice();}}/>}
+  {sprintOpen&&<SprintPlanner player={player} state={state} initialTab={sprintOpen} onState={s=>{applyState(s);void refreshConfig();}} onClose={()=>setSprintOpen(false)} onOpenQuests={()=>{setSprintOpen(false);setBoardOpen(true);}} onPlan={()=>{setSprintOpen(false);if(running)session.current?.sendText('Help me plan my week.');else startVoice();}}/>}
   {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
   {buddyOpen&&<BuddyList key={player} player={player} level={sprite.level} onClose={()=>setBuddyOpen(false)}/>}
   <HomeSync state={state}/>{decorOpen&&<FurniturePanel player={player} onState={s=>applyState(s as GameState)} onClose={()=>setDecorOpen(false)}/>}
@@ -330,12 +345,13 @@ export default function App(){
    {error&&<div className="inline-error" role="alert">{error}</div>}
    <form onSubmit={confirm}>{preview.kind==='quests'?<div className="sheet-body">{preview.quests.map((q,i)=><div key={i} className="proposal-edit"><label className="wide">Quest<input className="field" required maxLength={80} autoFocus={i===0} value={q.title} disabled={busy} onChange={e=>patchQuest(i,{title:e.target.value})}/></label><label>Category<select className="field" value={q.category} disabled={busy} onChange={e=>patchQuest(i,{category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Effort (EP)<select className="field" value={q.effort} disabled={busy} onChange={e=>patchQuest(i,{effort:Number(e.target.value)})}>{efforts.map(n=><option key={n}>{n}</option>)}</select></label><label>Minutes<input className="field" required type="number" min={5} max={600} value={q.minutes} disabled={busy} onChange={e=>patchQuest(i,{minutes:Number(e.target.value)})}/></label><label>Priority<select className="field" value={q.priority} disabled={busy} onChange={e=>patchQuest(i,{priority:e.target.value as Priority})}><option>high</option><option>medium</option><option>low</option></select></label></div>)}</div>
    :<div className="sheet-body journal-fields">
-    <label htmlFor="activity">What happened?</label><textarea id="activity" className="field" required maxLength={300} rows={3} autoFocus disabled={busy} value={preview.activity.summary} onChange={e=>patchActivity({summary:e.target.value})}/>
+    <PhotoPicker first={cameraFirst} disabled={busy} player={player} onChange={p=>{memoryPhoto.current=p;}} onDraft={d=>patchActivity({summary:preview.activity.summary.trim()?preview.activity.summary:d.summary,category:category(d.category),memoryTitle:preview.activity.memoryTitle.trim()?preview.activity.memoryTitle:d.memoryTitle,questIds:[...new Set([...preview.activity.questIds,...d.candidateQuestIds])]})}/>
+    <label htmlFor="activity">What happened?</label><textarea id="activity" className="field" required maxLength={300} rows={3} autoFocus={!cameraFirst} disabled={busy} value={preview.activity.summary} onChange={e=>patchActivity({summary:e.target.value})}/>
     <label htmlFor="category">Category</label><select id="category" className="field" value={preview.activity.category} disabled={busy} onChange={e=>patchActivity({category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select>
     {quests.some(q=>q.status==='active')&&<span className="label">Quests finished</span>}
     {quests.filter(q=>q.status==='active').map(q=><label key={q.id} className="quest-match"><input type="checkbox" disabled={busy} checked={preview.activity.questIds.includes(q.id)} onChange={e=>patchActivity({questIds:e.target.checked?[...preview.activity.questIds,q.id]:preview.activity.questIds.filter(id=>id!==q.id)})}/>{q.title}</label>)}
     <label htmlFor="memory-title">Memory title (optional)</label><input id="memory-title" className="field" maxLength={60} value={preview.activity.memoryTitle} disabled={busy} onChange={e=>patchActivity({memoryTitle:e.target.value})} placeholder="Ramen night"/>
-    <PhotoPicker disabled={busy} player={player} onChange={p=>{memoryPhoto.current=p;}} onDraft={d=>patchActivity({summary:preview.activity.summary.trim()?preview.activity.summary:d.summary,category:category(d.category),memoryTitle:preview.activity.memoryTitle.trim()?preview.activity.memoryTitle:d.memoryTitle,questIds:[...new Set([...preview.activity.questIds,...d.candidateQuestIds])]})}/>
+
    </div>}
    <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
   </section></div>}
