@@ -1,39 +1,90 @@
-# Daylings — shared product and build plan
+# Daylings — full product vision and hackathon build plan
 
-**Live your life. Grow your world.** One-day JustBuildLah hackathon · QJ (Edsel may join later) · 5 December 2026 · deploy by 3:00pm SGT, submission closes 4:00pm SGT. Read [AGENTS.md](AGENTS.md) for the authoritative API contract, file ownership and working rules; this plan explains what we are building and why.
+**Live your life. Grow your world.** JustBuildLah · 5 December 2026 · QJ (Edsel may join later) · deploy by 3:00pm SGT, submission closes 4:00pm SGT.
 
-## Idea and audience
-Daylings is a cosy pixel-art life simulation for students and busy young adults. A little companion lives in a room that grows from the player's real experiences. Instead of grinding in-game chores, the player lives their actual life: studying, working, resting, exercising and spending time with friends. Gemini turns natural conversations into achievable daily quests, understands activity logs and uses recent history to improve future plans. The emotional hook is a living companion and a room of personal memories, not a chatbot or a generic habit tracker.
+[AGENTS.md](AGENTS.md) is authoritative for API schemas, ownership, security and deployment. This is the full product plan, not merely the demo script. QJ wants to build as much of the original vision as possible today. P0 is the non-negotiable working loop; P1 is today's ambitious feature queue; P2 is the remaining product roadmap. Do not mistake a planned feature for an implemented one.
 
-## One core user flow — three-minute demo
-1. **Meet your Dayling (0:00–0:30).** Open a warm, animated room with a sprite, XP/level, daily quests and a memory shelf. Tap Talk. The sprite responds in its native Gemini 4 Live voice; mouth/body react to real audio.
-2. **Morning standup (0:30–1:15).** Say “I need to finish my assignment, go to the gym and have dinner with friends.” Gemini asks a useful follow-up and calls `propose_quests`: relative effort (1/2/3/5/8), separate estimated minutes, category and priority. Show an editable preview; player confirms via backend. The sprite acknowledges aloud and moves to its desk.
-3. **Log your life (1:15–2:00).** Say “I finished my assignment and had ramen with friends.” Gemini calls `log_activity`, matching completed quests and proposing a memory. Review/edit and confirm. No silent write or unverified reward.
-4. **Watch the world grow (2:00–2:40).** Backend awards effort × 10 XP per completed quest and +15 XP per memory, deduplicates submissions and returns authoritative state. Animate the sprite celebrating, XP/level change, completed quests and a new standard souvenir on the shelf. Send confirmed result to Live so the sprite celebrates aloud.
-5. **Tomorrow (2:40–3:00).** Show one Gemini-generated suggestion informed by recent activity history. End on the living room. Use a resettable demo player; no simulated AI claims.
+## 1. Idea and audience
+Daylings is a cosy life simulation for students, young adults and busy people. Think a little Animal Crossing/Tamagotchi-inspired world combined with personal Scrum and a multimodal life journal. Instead of grinding virtual chores, you study, work, rest, exercise, cook, travel and spend time with friends. Your real experiences grow your character, decorate its home and create a collection of memories.
 
-## Screens and visual direction
-- **Home / room:** cosy warm pixel art, sage/cream/wood palette, expressive sprite (idle, listening, speaking, celebrating), desk, bed, furniture and memory shelf. Room is the hero; quest panel and XP are secondary. Responsive desktop/mobile.
-- **Live conversation:** obvious Talk, connecting/listening/speaking state, mute, stop, errors and optional transcript; no conventional chat-first UI.
-- **Quest preview:** editable task list, effort points, estimated duration, priority, confirm/cancel.
-- **Activity preview and reward:** editable log, matched quests, optional memory, confirm/cancel; XP burst/level-up and collectible appearance after success.
-- **Memory shelf and tomorrow:** souvenirs and details, private by default; one useful personalised adjustment.
+People want personal AI that understands them but don't want to constantly feed it context. Daylings makes logging rewarding. Gemini interprets those voluntary logs, learns patterns and helps plan better days. The living character and personalised world are the product, not a chatbot or a generic habit tracker.
 
-## Team ownership (current decision)
+**Loop:** live → tell/show Pip → Gemini interprets → player confirms → server records and awards → sprite and room grow → Gemini uses history to improve tomorrow → repeat.
 
-QJ is building the complete core now with two agents. Edsel may join later; no feature waits on him. Antigravity is not being used.
+## 2. Full feature catalogue and today's priorities
 
-| Owner | Dedicated deliverable | Branch / paths |
+| Feature | Product behaviour | Priority / known backend readiness |
 |---|---|---|
-| **QJ / Codex** | All design and frontend: visual identity, original pixel-art room and sprite, animations, responsive layout, Live controls, quest/activity confirmations, XP and memory shelf, real API integration. | `qj/frontend`; current work stays in QJ-owned frontend paths in AGENTS.md. |
-| **QJ / Claude Code** | All backend and Gemini work: native voice/persona/tools, game state, rewards, suggestions, API contract, integration tests and Cloud Run deployment. | Backend paths, `voice/`, Dockerfile, AGENTS.md. |
-| **Edsel** | No active task assignment for now; may join later once QJ and Claude agree on scope. | Leave previously reserved paths untouched until Claude updates AGENTS.md. |
+| Living companion | Cute fox/creature in a pixel-art room; idle, blink, walk, listen, speak, celebrate, sleep, study, cook, water plants. React to time of day, focus mode, voice playback and real activity. | P0 idle/listen/speak/celebrate/position; P1 richer animations and day/night. |
+| Gemini 4 Live | Native two-way expressive voice, natural interruptions, daily standup, logging, bedtime reflection. Character has personality, current room/game context and recent memories. No separate TTS. | P0 LiveSession and config/tool endpoints built by Claude. |
+| Personal Scrum | Natural-language daily tasks, backlog, editable Fibonacci effort points 1/2/3/5/8, separate minutes, priority, completion criteria, daily/weekly sprint planning, carry-over. | P0 plan/confirm/complete built; P1 backlog, sprint history, actual duration and editing. |
+| Multimodal life journal | Text/voice logs, photos of meals, receipts, notes, workouts and places; Gemini extracts suggested activities, categories, dates, optional amounts and task matches for confirmation. Unplanned activities count too. | P0 voice/text activity confirmation built; P1 image/receipt interpretation needs Claude endpoint. |
+| XP and balanced life | Server-authoritative level/XP, reward completion and moments beyond work. Categories study/work/fitness/social/food/rest/chores/creative/other. No punishment for missed days. | P0 XP built (effort ×10 +15 for named memory); P1 reward non-quest routine logs, category stats and fair limits. |
+| Character growth | Attributes for learning, career, fitness, social, creativity, wellbeing; evolving titles such as Scholar, Builder, Explorer; selectable species/outfits and cosmetic unlocks. | P1 derived activity-category stats, visible level unlocks; server-owned inventory/title/customisation needed for real persistence. |
+| Coins and shop | Earn limited coins for confirmed real activities; buy furniture, plants, clothes, pets, decorations; expand room. No spend-to-progress or competitive pressure. | P1 server-owned wallet, inventory, purchase/equip if contract ready; P2 larger house/rooms. |
+| Personal collectibles | Log ramen night, exam, hackathon, travel, birthday, etc.; Gemini image model/Nano Banana turns the experience or photo into a unique pixel-art souvenir. Display it in the room; click to read its story. | P1-high: Claude has built/tested souvenir endpoint with optional photo. Connect now, show standard emoji while generating, then replace. |
+| Personal history | Timeline/calendar of quests, activities and memories; searchable memory details, date/category and optional expense data. | P1-high: existing timeline/memories fields support immediate real UI; semantic retrieval later. |
+| Adaptive planning | Compare actual duration and completed effort with past estimates; use velocity, workload and preferred times to personalise future estimates. Daily suggestion, weekly retrospective, goal decomposition and recurring-habit discovery. | P0 contextual tomorrow suggestion built; P1 collect actual duration, retrospective/velocity and goal planning; no unsupported claim that estimates have learned. |
+| Focus / co-work | Start a focus session for a quest, sprite studies/works alongside you. Timer tracks actual minutes, then offers a confirmation log. | P1 timer and sprite animation; save duration only once backend contract supports it. |
+| Adventure Together | During a user-initiated session, show the sprite the world via camera/video; cooking, exploration, study guidance, real-world quests. | P1 photo capture first; P2 real-time camera/screen/video tool support requires model/contract validation. |
+| Social world | Visit friends' rooms and sprites, send gifts, shared quests, shared collectibles after mutual confirmation, cooperative village/community island. | P1 simple opt-in shareable room link/read-only visit if Claude adds safe public-view contract; P2 invitations, multiplayer and community island. Private logs never exposed. |
+| Life Replay | Daily narrated recap and weekly illustrated chapter of what the sprite experienced, based on actual confirmed memories. Collect chapters in a virtual bookshelf. | P1 text/voice recap from real timeline; P2 illustrated storybook and milestone videos. |
+| Personal intelligence | Ask about past restaurants, friends, events, spending and activities; recommendations for study, social plans, travel, habits and schedules. | P1 use current state/history in Live; P2 semantic search, long-term history and grounding. |
 
-Codex owns the visual decisions and consumes the backend contract; Claude owns the server and deployment. Claude must update the formal ownership table in AGENTS.md to match QJ's latest decision. Record handoffs in each agent's own file on main. No shared-file edits without coordination.
+## 3. Screens and game direction
+- **Home / living room:** hero pixel-art environment, expressive sprite, natural lighting, desk/bed/shelf, XP, dialogue, Talk, daily progress. Cosy sage/cream/honey-wood palette. Game first, dashboard second.
+- **Quest journal:** daily sprint, priorities, effort versus minutes, backlog, history, focus controls; edit Gemini proposals before saving.
+- **Live interaction:** connecting/listening/speaking indicator, visible mic activity, mute/end, optional text/transcripts, editable tool cards. Animate mouth from real audio and move character to relevant furniture.
+- **Activity capture:** quick text, voice or opt-in photo upload/camera; suggested category, completed quests and memory title; confirm/cancel; show reward/level-up and generated souvenir when ready.
+- **Memory shelf / journal:** actual collectible thumbnails, loading/retry, details, original notes/date and timeline; filter/search; future calendar and illustrated scrapbook.
+- **Character and room:** level, category activity stats, cosmetic unlocks, inventory, shop and decorations as their backend becomes available.
+- **Insights:** personalised tomorrow advice, sprint velocity, estimated versus actual duration, weekly recap and goal progress; only chart measured data.
+- **Friends:** opt-in public room, friend visits and shared quests when supported. No private journal data in public view.
 
-## Gemini and stack
-**P0 Gemini 4 Live** is the character's actual voice and reasoning engine. Use the tested `LiveSession` from `/voice/live-client.js` and fresh `GET /api/live-config?player=ID`. The approved contract uses a short-lived single-use token from our backend, then a direct browser-to-Gemini connection; the API key stays server-side in Secret Manager. No separate TTS, no new WebSocket transport. Drive animation from state/level events; stop any previous session before opening another. Tool previews are not writes: confirm via `POST /api/quests/confirm` or `POST /api/activities/confirm`, update from returned state, then send outcome text to the sprite. Use `GET /api/state` on load, `GET /api/suggestion` after reward, and `POST /api/reset` for demos. AGENTS.md contains exact schemas.
+## 4. Gemini capabilities (not a list of disconnected wrappers)
+| Capability | Use in Daylings |
+|---|---|
+| Gemini 4 Live native audio | The sprite's own real-time expressive voice, morning standup, co-working and evening reflection. |
+| Audio understanding | Voice journaling and extracting multiple activities from a natural conversation. |
+| Vision / multimodal | Interpret food/receipts/screenshots/notes/workout photos, optional live camera where supported. |
+| Thinking / structured outputs | Estimate and decompose tasks, classify logs, suggest plans and habits. |
+| Function calling | Propose quests and activity cards; after explicit confirmation execute validated backend state changes. |
+| Image generation (Nano Banana family; exact model chosen by Claude) | Real-photo-to-pixel souvenir, personalised sprites/outfits, furniture and illustrated chapters. |
+| Long context / embeddings | Retrieve user-confirmed historical experiences, personal memory, adaptive estimates; storage and retrieval are app responsibilities. |
+| Google Search / Maps grounding | Informed exploration quests or location-aware activities when available and useful; stretch. |
+| Code execution / analysis | Retrospective calculations and trends when useful; deterministic metrics can be computed normally. |
+| Speech generation / video generation | Optional narrated recaps or milestone videos; native Live already provides the main voice. |
 
-Frontend: Vite + React + TypeScript + Tailwind/custom CSS; lightweight SVG/CSS or canvas animation. FastAPI/Python backend serves `web/dist`; build `cd web && npm ci && npm run build`. Stable localStorage player ID. Claude handles deployment and all Gemini API work. No secrets committed.
+Use only models and capabilities available to the project's credentials. Claude owns Gemini integration and validates model support. Prioritise a coherent gameplay loop instead of forcing every model into the three-minute demo.
 
-**Stretch only after P0 works on Cloud Run:** photo/receipt understanding, Nano Banana personalised pixel-art souvenirs, visit friends' rooms, shared quests and illustrated weekly life recaps. These are the future vision, not demo dependencies; currently the backend supports standard souvenirs. Integrate early, test voice, confirmation, duplicate prevention, reward, refresh and reset; record a ≤3-minute demo and submit before 4pm SGT.
+## 5. Core demo (<=3 minutes)
+1. **0:00–0:25:** Open a warm room with Pip, use seeded demo history if useful; tap Talk. Pip greets you using real stored history and audible Gemini 4 Live speech.
+2. **0:25–1:10:** Say “I need to finish my assignment, go to the gym and have dinner with friends.” Gemini asks a follow-up, proposes editable quests/effort/duration/priority. Confirm. Pip speaks and moves to its desk.
+3. **1:10–1:55:** Say “I finished my assignment and had ramen with friends.” Gemini matches quests and suggests a memory. Optionally attach a real meal photo for the souvenir. Confirm.
+4. **1:55–2:35:** Backend awards real XP, deduplicates, returns authoritative state. Pip celebrates, level/room updates, standard souvenir appears immediately; generated pixel-art souvenir replaces it when returned. Never block the reward animation on image generation.
+5. **2:35–3:00:** Show the shelf/history and one Gemini suggestion for tomorrow; optionally show another polished P1 feature if working. End on the living room. No mocked AI claims.
+
+## 6. Parallel build queue (current decision: QJ only, two agents)
+
+**Codex — all design and frontend (`web/`, `qj/frontend`):**
+1. Complete and verify core shell, pixel art, Live integration, tool previews, state/reward and memory flow.
+2. Connect the existing generated souvenir endpoint and optional compressed image attachment; image/detail/retry UI, seeded demo reset, history/timeline.
+3. Add meaningful room animation, activity category stats, focus timer, character/memory views. Connect more P1 functionality as Claude publishes contracts; no fake persistent currency, friends or AI insights.
+4. Integrate shop/room unlocks, adaptive planning and photo journal, then public friend visits as available. Polish and test desktop/mobile.
+
+**Claude Code — backend, all Gemini calls, contracts and deploy (`server/`, `voice/`, Dockerfile, AGENTS.md):**
+1. Review/merge/deploy the frontend core promptly once build passes. Existing tested Live, state, reward, suggestion and souvenir endpoints should be used now.
+2. Next requested contracts, in order: image/receipt activity interpretation → actual duration, quest edits/backlog/weekly stats → routine activity rewards, category totals and coin/inventory/shop/equip → private-safe public room/visit. Consider text/voice recap and adaptive estimation using recorded data. Add small tested slices, publish precise request/response shapes in AGENTS.md, hand off to Codex.
+3. Keep state limitations explicit (durable/multi-user persistence is needed for real daily use beyond demo); test duplicates, photo upload limits, privacy, failures, reset and deployment.
+
+**Edsel:** no active assignment; may join later. **Antigravity:** not used. Both active agents coordinate through their own handoff files on main. Codex never edits Claude-owned paths or deploys. Claude keeps AGENTS.md authoritative.
+
+## 7. Stack and technical constraints
+Vite + React + TypeScript + custom CSS (Tailwind optional), SVG/CSS/canvas animation, FastAPI Python backend serves `web/dist`. Build `cd web && npm ci && npm run build`; lockfile committed. Use same-origin API and stable localStorage player UUID. Voice uses tested `/voice/live-client.js`: short-lived single-use token minted server-side, browser connects directly to Gemini with that token under the approved contract; never expose the permanent key. No new voice transport. Stop previous sessions and release mic. Render server-returned XP/state; never award currency in the browser. Exact schemas in AGENTS.md.
+
+Existing contract: GET state/live-config/suggestion; POST quest/activity confirmation, reset (optional seed=demo), generated souvenir with optional photo data URL. Compress photo to ~1024px. Keep standard souvenir if generation fails. Image/receipt interpretation is distinct from souvenir generation and needs separate support. Any new feature requiring backend state waits for a tested contract; UI may be developed independently but clearly labelled until wired.
+
+## 8. Delivery gates and principles
+Deploy a complete P0 early, then add P1 in working increments; do not risk the deployed core for an unfinished extra. Freeze feature changes in time for 3pm SGT deployment, test end-to-end on Cloud Run, record <=3-minute demo, confirm public repo/license and submit before 4pm. Optional features can appear in demo only if working.
+
+Reward meaningful real-life experiences, including rest and social time, without shame or compulsive streaks. Never treat a photo or voice as proof of completion: ask the player. Avoid storing bystander audio/photos without consent; no always-on recording. Private by default, opt-in sharing only. Do not use AI to judge a person's worth. The core differentiation is that real life grows a living world, while voluntarily logged data makes Gemini more useful.
