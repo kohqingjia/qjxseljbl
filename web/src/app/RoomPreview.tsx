@@ -5,8 +5,9 @@ import { useAvatarUrl } from './playerStore';
 import { useWalk } from './useWalk';
 import { HomePortalArt } from './Rooms';
 import { FurnitureLayer } from './Furniture';
+import { HomeDecor, type HomeGrowth } from './LivingWorld';
 
-const HOME_BOUNDS = { minX: 40, maxX: 640, minY: 205, maxY: 300 };
+const HOME_BOUNDS = { minX: 40, maxX: 584, minY: 205, maxY: 282 };
 
 export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
@@ -46,7 +47,7 @@ export function spotPosition(spot: string): [number, number] {
   return spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
 }
 
-export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; spot?: string; audioLevel?: number }) {
+export default function RoomPreview({ mood, spot = 'room', audioLevel = 0, growth }: { mood: SpriteMood; spot?: string; audioLevel?: number; growth?: HomeGrowth }) {
   const walk = useWalk(spotPosition(spot), HOME_BOUNDS, 150, [59, 108]);
   const position = walk.pos;
   return <svg className="room-art" onPointerDown={walk.onPointerDown} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip, a human chibi adventurer in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
@@ -55,11 +56,11 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <pattern id="floor" width="84" height="30" patternUnits="userSpaceOnUse"><rect width="84" height="30" fill="#dfbd91"/><path d="M0 29H84M42 0V29" stroke="#c49c71" strokeWidth="2" opacity=".65"/><path d="M7 9H28M54 19H75" stroke="#eed2ac" strokeWidth="3" opacity=".7"/></pattern>
       <clipPath id="window-clip"><rect x="70" y="62" width="174" height="119"/></clipPath>
     </defs>
-    <rect width="720" height="440" fill="#f0e6cc"/>
-    <rect x="21" y="22" width="678" height="258" rx="4" fill="url(#wall)"/>
-    <path d="M21 264H699V280H21Z" fill="#a3b48f"/>
-    <path d="M21 278H699L720 440H0Z" fill="url(#floor)"/>
-    <path d="M21 22H699V34H21Z" fill="#e3ead6"/>
+    <rect width="720" height="440" fill="url(#wall)"/>
+    <rect width="720" height="280" fill="url(#wall)"/>
+    <path d="M0 264H720V280H0Z" fill="#a3b48f"/>
+    <path d="M0 278H720V440H0Z" fill="url(#floor)"/>
+    <path d="M0 22H720V34H0Z" fill="#e3ead6"/>
     <path d="M21 34H30V264H21ZM690 34H699V264H690Z" fill="#b1c09f"/>
     {/* Sunny window */}
     <g shapeRendering="crispEdges">
@@ -129,6 +130,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
     <FurnitureLayer/>
+    {growth&&<HomeDecor {...growth}/>}
     <RoomAmbience/>
     <HomePortalArt/>
     <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`, transition: walk.manual ? 'none' : undefined}}><Pip mood={mood} audioLevel={audioLevel} spot={spot} keyWalking={walk.moving} keyDir={walk.manual ? walk.dir : 0}/></g>

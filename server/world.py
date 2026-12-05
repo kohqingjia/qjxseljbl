@@ -9,6 +9,7 @@ import datetime
 import io
 import json
 import time
+import threading
 import urllib.request
 import uuid
 from typing import Literal
@@ -142,6 +143,34 @@ def _cut_out(png_or_jpeg: bytes) -> bytes:
     return out.getvalue()
 
 
+def _avatar_has_full_body(raw: bytes) -> bool:
+    """Check generated art, not the source selfie; never publish a cropped bust."""
+    from .game import text_client
+    from google.genai import types
+
+    # The generated image is already a small transparent PNG.
+    part = types.Part.from_bytes(data=raw, mime_type="image/png")
+    prompt = (
+        "Inspect this generated pixel-art human sprite, ignoring its transparent background. "
+        "Return fullBody=true ONLY if there is one complete standing character with the whole head, "
+        "torso, both arms, two clearly drawn legs extending below the waist, and two visible feet or shoes. "
+        "Reject portraits, waist-up art, cropped legs, missing feet, floating torsos and ambiguous silhouettes. "
+        "A stylised chibi may have short legs but they must be visibly present."
+    )
+    schema = {"type": "OBJECT", "properties": {"fullBody": {"type": "BOOLEAN"}}, "required": ["fullBody"]}
+    for model in TEXT_MODELS:
+        try:
+            res = text_client().models.generate_content(
+                model=model, contents=[types.Content(role="user", parts=[part, types.Part.from_text(text=prompt)])],
+                config={"response_mime_type": "application/json", "response_schema": schema},
+            )
+            return json.loads(res.text).get("fullBody") is True
+        except Exception:
+            continue
+    # Fail closed: the existing full-body default sprite is safer than an unverified crop.
+    return False
+
+
 def _draw_avatar(photo: str | None, look: str | None) -> bytes:
     from google.genai import types
 
@@ -149,24 +178,34 @@ def _draw_avatar(photo: str | None, look: str | None) -> bytes:
     if photo:
         parts.append(_decode_photo(photo))
     subject = (
-        "Base the character on the person in the attached photo: keep their hairstyle, hair colour, skin tone, "
-        "glasses or facial hair if any, and the colour of their top. Do not copy the photo's background."
+        "Use the attached photo only as a reference for the person's hairstyle, hair colour, skin tone, "
+        "glasses or facial hair and upper clothing. Never copy the photo framing or background. "
+        "If the photo is a selfie or upper-body portrait, invent matching modest trousers and shoes."
         if photo else f"The character looks like this: {look or 'short dark hair, friendly face, green hoodie'}."
     )
-    parts.append(types.Part.from_text(text=(
-        "Draw ONE full-body chibi RPG character sprite in cosy 16-bit pixel art, in the style of a classic 2D side-view MMORPG avatar. "
-        + subject +
-        " Big head, small body (about 2.5 heads tall), standing, facing the viewer, relaxed arms, friendly smile, simple everyday clothes, "
-        "chunky readable pixels with a dark outline, no weapons, no text, no shadow on the ground, nothing else in the image. "
-        "The background MUST be a single flat solid pure magenta colour (#FF00FF) with no gradient, so it can be removed."
-    )))
-    res = vertex().models.generate_content(
-        model=AVATAR_MODEL,
-        contents=[types.Content(role="user", parts=parts)],
-        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+    instruction = (
+        "Draw exactly ONE complete HEAD-TO-TOE human chibi RPG game sprite in cosy 16-bit pixel art. "
+        "The canvas shows the entire standing character, including the top of the hair, both arms, waist, "
+        "TWO separate visible legs in trousers, and TWO visible shoes or feet, with clear empty margins "
+        "around the top, sides AND underneath the shoes. No bust, no waist-up framing, no cropped feet. "
+        "Use a centered portrait composition, approximately 2.5 to 3 heads tall, with the lower body "
+        "clearly occupying the bottom third of the character. Front-facing, friendly smile, arms relaxed. "
+        "Simple everyday clothing, chunky readable pixels with dark outlines. No weapons, no lettering, "
+        "no shadow, no extra objects. Use a single flat solid pure magenta (#FF00FF) background. "
+        + subject
     )
-    raw = next(p.inline_data.data for p in res.candidates[0].content.parts if p.inline_data)
-    return _cut_out(raw)
+    for attempt in range(2):
+        prompt = instruction + (" IMPORTANT: redraw the entire person; both distinct legs and shoes must be visible." if attempt else "")
+        res = vertex().models.generate_content(
+            model=AVATAR_MODEL,
+            contents=[types.Content(role="user", parts=[*parts, types.Part.from_text(text=prompt)])],
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        )
+        raw = next(p.inline_data.data for p in res.candidates[0].content.parts if p.inline_data)
+        sprite = _cut_out(raw)
+        if _avatar_has_full_body(sprite):
+            return sprite
+    raise ValueError("The drawing did not show both legs and feet. Try again or use the full-body default character.")
 
 
 def _store_avatar(player: str, data: bytes) -> str:
@@ -455,49 +494,78 @@ def analyze_photo(body: PhotoIn):
     return Response(json.dumps({"error": f"Could not read the photo: {str(last)[:160]}"}), status_code=502, media_type="application/json")
 
 
-# ---------- presence: see other players walking around a SHARED place (never in private homes or rooms) ----------
+# ---------- presence: opt-in shared demo scenes and fixed pixel emotes ----------
 
 _presence: dict[str, dict[str, dict]] = {}
+_presence_lock = threading.RLock()
 PRESENCE_TTL = 5.0
-
-
+EMOTE_TTL = 2.8
 _visitor_ids: dict[str, str] = {}
+PlaceId = Literal["demo-google-singapore", "demo-hawker-centre", "demo-marina-park"]
+Emote = Literal["wave", "cheer", "coffee"]
+
+
+def _prune_presence(now: float):
+    for place, visitors in list(_presence.items()):
+        for player, visitor in list(visitors.items()):
+            if now - visitor["at"] > PRESENCE_TTL:
+                _visitor_ids.pop(visitor["id"], None)
+                del visitors[player]
+        if not visitors:
+            del _presence[place]
 
 
 @router.get("/visitor/{pid}/avatar")
 def visitor_avatar(pid: str):
-    player = _visitor_ids.get(pid)
+    with _presence_lock:
+        _prune_presence(time.monotonic())
+        player = _visitor_ids.get(pid)
     if not player:
-        raise HTTPException(404, "no avatar")
-    return avatar_image(player)
+        raise HTTPException(404, "no active visitor avatar")
+    response = avatar_image(player)
+    response.headers["Cache-Control"] = "private, max-age=3"
+    return response
 
 
 class PresenceIn(BaseModel):
-    player: str
-    place: str = Field(max_length=60)
-    x: float = Field(ge=0, le=2000)
-    y: float = Field(ge=0, le=2000)
+    player: str = Field(min_length=1, max_length=64)
+    place: PlaceId
+    x: float = Field(ge=0, le=720)
+    y: float = Field(ge=0, le=440)
     dir: int = 1
     moving: bool = False
+    emote: Emote | None = None
+    emoteNonce: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/presence")
 def presence(body: PresenceIn):
-    """Heartbeat while standing in a shared place: stores this player's position for a few seconds and returns the others there.
-    Only first name, avatar and position are shared, only inside shared places, and only while the page is open."""
-    now = time.time()
-    here = _presence.setdefault(body.place, {})
-    mine = here.get(body.player)
-    if mine is None:
-        with _lock:
-            profile = _get(body.player).get("profile") or {}
-        pid = uuid.uuid5(uuid.NAMESPACE_URL, body.player).hex[:10]
-        _visitor_ids[pid] = body.player
-        # Other players only ever get this opaque id: the avatar is served through it, never by player id.
-        mine = {"id": pid, "name": (profile.get("name") or "Traveller")[:20], "avatarUrl": f"/api/visitor/{pid}/avatar" if profile.get("avatarUrl") else None}
-        here[body.player] = mine
-    mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1, moving=body.moving, at=now)
-    for key in [k for k, v in here.items() if now - v["at"] > PRESENCE_TTL]:
-        del here[key]
-    others = [{k: v[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")} for k, v in here.items() if k != body.player]
-    return {"others": others[:24]}
+    """Temporary, opt-in demo presence. Fixed emotes expire and never award XP."""
+    now = time.monotonic()
+    with _presence_lock:
+        _prune_presence(now)
+        here = _presence.setdefault(body.place, {})
+        mine = here.get(body.player)
+        if mine is None:
+            with _lock:
+                profile = _get(body.player).get("profile") or {}
+            pid = uuid.uuid4().hex
+            _visitor_ids[pid] = body.player
+            mine = {"id": pid, "name": (profile.get("name") or "Traveller")[:20],
+                    "avatarUrl": f"/api/visitor/{pid}/avatar" if profile.get("avatarUrl") else None}
+            here[body.player] = mine
+        mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1,
+                    moving=body.moving, at=now)
+        if body.emote and body.emoteNonce and mine.get("emoteNonce") != body.emoteNonce:
+            # Deduplicate repeated heartbeat packets. Limit rapid emote changes.
+            if now >= mine.get("emoteNext", 0):
+                mine.update(emote=body.emote, emoteNonce=body.emoteNonce, emoteUntil=now + EMOTE_TTL,
+                            emoteNext=now + 0.8)
+        others = []
+        for player, visitor in here.items():
+            if player == body.player:
+                continue
+            public = {k: visitor[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")}
+            public["emote"] = visitor.get("emote") if now < visitor.get("emoteUntil", 0) else None
+            others.append(public)
+        return {"others": others[:24]}
