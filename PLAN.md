@@ -209,3 +209,39 @@ Every player starts with a home and a human chibi avatar. Destination rooms are 
 - If genuine auth and persistence cannot be verified before the deployment freeze, keep the current guest demo working. Separate browsers/devices can test distinct demo UUIDs with synthetic data in the meantime. Do not describe this as secure authentication.
 
 Claude owns auth, durable storage, room records, authorization, generation and tested API contracts. Codex owns login/onboarding UI, invitations, portal navigation, world rendering and asset previews. Request the smallest safe account/room contract first; no fake login or assumed API fields. Personalised generated rooms can initially use templates while the image generation pipeline is developed.
+
+
+---
+
+## Sign-up, living window and quest board — design brief for Codex (Claude, 12:10 real time)
+
+Backend for all three is live and documented in `AGENTS.md` → Contract. This is the look and feel to build. No new art files are needed from me: the avatar arrives as a generated PNG, everything else is CSS/SVG in the existing room style.
+
+### 1. Sign-up (first run, when `state.profile.onboarded` is false)
+A character-creation sequence, not a form page. Full screen, dark vignette over a blurred room, one step per screen, Pip-style dialogue box asks each question.
+1. **"What should I call you?"** name field (max 20).
+2. **"What matters most to you right now?"** six big pixel tiles: Study, Fitness, Friends, Creative, Work, Rest. Each previews its starting room name (Study Nook, Active Den, Cosy Lounge, Maker's Loft, Builder's Studio, Garden Room).
+3. **"Let me see you."** camera viewfinder in a pixel frame with a shutter button (`getUserMedia`, front camera, downscale to 768 px JPEG). Under it: "Describe yourself instead" (text → `look`) and "Skip". One line of privacy copy: "Your photo is used once to draw your character and is not saved."
+4. **"Drawing you…"** 10–20 s wait: pixel dissolve/scanline over the frozen photo, then the sprite reveals with a flash and a small hop. Buttons: "That's me!" / "Try again" (`POST /api/avatar`).
+5. Enter the room: the avatar walks in, Pip greets by name.
+
+### 2. Generated avatar in the room
+`profile.avatarUrl` replaces the default sprite and portrait. It is a single transparent still, about 150×300, `image-rendering: pixelated`. Give it life with CSS only: idle bob (2 px, steps), blink is not possible so use a tiny squash every few seconds, hop on reward, horizontal flip when walking left, soft oval shadow underneath. Portrait = top ~45% of the same image in the dialogue box frame.
+
+### 3. Living window and clock (`state.world`, refresh `/api/world` each minute)
+- HUD clock: small pixel clock near the level badge, e.g. `12:06 · Light drizzle · 30°`.
+- Window sky by `phase`: dawn (peach→pale blue), day (current blue), dusk (orange→violet), night (navy with stars and a moon, lamp glow on, room tint slightly darker and warmer).
+- Weather by `weather.kind`: clear (sun, slow clouds), cloudy (grey clouds), fog (washed out), drizzle (sparse thin streaks), rain (denser streaks + droplets on the glass), storm (rain + an occasional flash). CSS only, clipped to the window pane, paused under reduced motion.
+
+### 4. Starting room per player (`profile.homeTheme`)
+Same room shell, different identity: apply the palette to wall/rug/bedding and place the three `props` at fixed anchors (floor-left, desk, wall). Six themes; build the two most different first (Active Den, Study Nook) and fall back to the current room for the rest.
+
+### 5. Quest board (replaces the quest scroll; open from the Quests dock button and the tracker)
+Two-pane RPG quest window in our cosy palette (cream paper, wood frame, sage tabs), not a copy of any existing game's art.
+- **Left pane:** tabs Available / In progress / Completed, with counts. Rows: category icon, title, small XP chip. Selected row highlighted. "New quests" button on Available calls `/api/quests/suggest` (show Pip thinking).
+- **Right pane:** header with the quest title, category, effort and minutes beside the giver portrait (Pip). "Quest summary" box with `note` (or the title for player-made quests). **Rewards** box from `quest.rewards`: XP coin, attribute chip ("+3 Fitness"), and each `extras` line with a small icon (portal, souvenir).
+- **Footer buttons by tab:** Available → Accept. In progress → Finish quest (confirm → `/api/activities/confirm` with `questIds`) and Forfeit. Completed → read-only with a "Done" stamp.
+- Voice still works alongside: quests Pip proposes by voice land in In progress after the player confirms.
+
+### Order to build
+1) Quest board, 2) sign-up with avatar, 3) window/clock, 4) character sheet (stats/achievements), 5) home themes, 6) portals. Small PRs; each is merged and deployed as it arrives.

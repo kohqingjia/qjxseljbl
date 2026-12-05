@@ -176,9 +176,34 @@ To celebrate a new achievement, compare `achievements[].unlocked` before and aft
 
 ### Storage and players
 Game state and generated souvenir images are stored in **Firestore** (`players/{player}`, `souvenirs/{memoryId}`) and survive deploys.
-`GET /api/health` reports `"storage": "firestore"`. A player is identified by the `player` string only: there is **no login yet**, so
+`GET /api/health` reports `"storage": "firestore"`. A player is identified by the `player` string only: there is **no password or Google login** (onboarding creates the profile), so
 separate browsers/devices are separate players, and anyone who knows a player string can read that state. Fine for the demo; real
 sign-in is not built.
+
+### World clock and weather (built)
+**`GET /api/world`** → `{ city: "Singapore", time: "12:06", hour: 12, phase: "dawn|day|dusk|night", iso, weather: { kind: "clear|cloudy|fog|drizzle|rain|storm", label: "Light drizzle", tempC: 30 } }`.
+Also included as `state.world` on every state response. Poll `/api/world` about once a minute. Drive the window scene, room lighting and a HUD clock from `phase` + `weather.kind`.
+Source: Open-Meteo (free, no key), cached 10 minutes on the server; Singapore only for now. The sprite also knows the time and weather when it talks.
+
+### Sign-up / onboarding (built)
+`state.profile` is `{ onboarded: false }` for a new player: show onboarding before the room.
+**`POST /api/onboard`** body `{ player, name, focus: "study|fitness|social|creative|work|rest", spriteName?, photo?: "data:image/jpeg;base64,…", look?: "short black hair, glasses, green hoodie" }`
+→ `{ state, avatarError: null | "…" }`. Takes 10–20 s when `photo` or `look` is sent (Gemini draws the avatar): show a "drawing you…" moment.
+`state.profile` becomes `{ onboarded: true, name, focus, joinedAt, avatarUrl?: "/api/avatar/<player>?v=…", homeTheme: { key, name, props: [..3], palette } }`.
+- **Avatar:** `avatarUrl` is a transparent PNG (about 150×300, full-body chibi, facing front). Use it as the room sprite and the dialogue portrait (crop the top ~45% for the portrait) with `image-rendering: pixelated`. If absent or `avatarError` is set, keep the default sprite. It is one still image: animate it with CSS (bob, squash, hop, flip), not frames.
+- **`POST /api/avatar`** `{ player, photo? | look? }` → `{ state }` to redraw (offer "Try again"). `502 { error }` on failure.
+- **Photo privacy:** downscale the selfie to ~768 px JPEG in the browser first. The server sends it to Gemini once and does not store it; only the drawn sprite is stored. Say this on the camera step, and always offer "describe yourself instead" (`look`) and "skip".
+- **Starting room differs per player** via `homeTheme` (from `focus`): `study_nook`, `active_den`, `cosy_lounge`, `makers_loft`, `builders_studio`, `garden_room`. Each has three props and a palette to render in the home room.
+- There is still no password or Google login: the player is the browser's stored `player` id. A "Switch player / New player" item in the menu (new id → onboarding) is how two people share one laptop.
+
+### Quest board (built)
+`state.board` → `{ available: [quest], inProgress: [quest], completed: [quest], forfeited: [quest] }`.
+Every quest (also in `state.quests`) now carries **`rewards`**: `{ xp: 30, attribute: { key: "fitness", name: "Fitness", points: 3 }, extras: [{ kind: "room"|"memory", label }] }`.
+Available quests also have `note` (the quest giver's one-line description) and `source: "gemini"`.
+- **`POST /api/quests/suggest`** `{ player }` → `{ state, model }` — Gemini writes three quests for today from the player's focus, history, time and weather (2–4 s). Call when the Available tab is opened empty, and from a "New quests" button.
+- **`POST /api/quests/accept`** `{ player, questId }` → `{ state, quest }` (Available → In progress; the id changes, use the returned one).
+- **`POST /api/quests/forfeit`** `{ player, questId }` → `{ state }` (no penalty). Quest `status` is now `active|done|forfeited`.
+- Finishing is unchanged: `POST /api/activities/confirm` with `questIds: [id]` (a "Finish quest" button can send `summary: "Finished: <title>"`).
 
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
