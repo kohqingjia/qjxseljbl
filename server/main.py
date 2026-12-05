@@ -87,6 +87,9 @@ def live_token(request: Request):
 from .game import router as game_router  # noqa: E402
 
 app.include_router(game_router)
+from .world import router as world_router  # noqa: E402
+
+app.include_router(world_router)
 
 # Framework-free browser voice module, importable as /voice/live-client.js
 app.mount("/voice", StaticFiles(directory=VOICE_DIR, check_dir=False), name="voice")

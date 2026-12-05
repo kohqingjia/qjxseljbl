@@ -178,7 +178,11 @@ def _stats(state: dict) -> dict:
 def _public(state: dict) -> dict:
     out = {k: v for k, v in state.items() if k not in ("seenKeys", "dismissedRooms")}
     out["stats"] = _stats(state)
-    return out
+    out.setdefault("profile", {"onboarded": False})
+    from . import world
+
+    out["world"] = world.world_now()
+    return world.decorate(out, state)
 
 
 def _norm(text: str) -> str:
@@ -537,6 +541,20 @@ LIVE_TOOLS = [
 ]
 
 
+def _world_line() -> str:
+    from . import world
+
+    return world.world_line()
+
+
+def _profile_line(state: dict) -> str:
+    p = state.get("profile") or {}
+    if not p.get("onboarded"):
+        return "You have not learned the player's name yet."
+    return (f"The player's name is {p['name']}. Use it now and then. What matters most to them right now: {p['focus']}. "
+            f"You look like a tiny pixel version of them, and your home is the {p['homeTheme']['name']}.")
+
+
 def system_instruction(state: dict) -> str:
     s = state["sprite"]
     active = [q for q in state["quests"] if q["status"] == "active"]
@@ -555,7 +573,8 @@ def system_instruction(state: dict) -> str:
         "Never invent quests or activities the player did not mention. Never promise rewards or XP numbers; the game decides those.",
         "If the player seems to be overloading their day, say so kindly and suggest moving one thing to tomorrow.",
         "",
-        f"What you know right now: you are level {s['level']}. Today is {_today()}.",
+        f"What you know right now: you are level {s['level']}. Today is {_today()}. {_world_line()}",
+        _profile_line(state),
     ]
     if active:
         lines.append("Active quests today: " + "; ".join(f"{q['title']} ({q['effort']} points, about {q['minutes']} minutes)" for q in active) + ".")
