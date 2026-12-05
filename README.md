@@ -170,38 +170,34 @@ Talk to Pip → plan today's quests → confirm → log a completed real-life ac
 ### Level 1: System context
 
 ```mermaid
-C4Context
-  title Daylings: system context
-  Person(player, "Player", "Logs their real day and plays on phone or desktop")
-  System(daylings, "Daylings", "Cosy pixel life-sim that grows from the player's real day")
-  System_Ext(gemini, "Gemini", "Text, image, speech and Live voice models")
-  System_Ext(google, "Google account", "Sign-in, Calendar and Gmail (read-only, optional)")
-  Rel(player, daylings, "Plays, logs activities, talks", "HTTPS")
-  Rel(daylings, gemini, "Plans quests, draws avatars and trophies, reflects")
-  Rel(player, google, "Signs in and grants read-only access")
-  Rel(daylings, google, "Reads events and mail with the player's token")
+flowchart LR
+  player(["Player<br/>phone or desktop"])
+  daylings["Daylings<br/>cosy pixel life-sim that grows from your real day"]
+  gemini["Gemini<br/>text, image and Live voice"]
+  google["Google account<br/>sign-in, Calendar, Gmail (read-only, optional)"]
+  player -->|plays, logs, talks| daylings
+  daylings -->|plans quests, draws avatars and trophies| gemini
+  daylings -->|reads events and mail| google
 ```
 
 ### Level 2: Containers
 
 ```mermaid
-C4Container
-  title Daylings: containers
-  Person(player, "Player")
-  System_Boundary(run, "Cloud Run service: daylings (asia-southeast1)") {
-    Container(web, "Web app", "React, TypeScript, Vite", "Pixel rooms, quests, shelf, shared places. Served as static files")
-    Container(api, "API", "Python, FastAPI", "Game rules, XP and stats, rooms, presence, Gemini calls")
-  }
-  ContainerDb(db, "Firestore", "Document store", "Player state, memories, avatars")
-  System_Ext(secrets, "Secret Manager", "Holds the Gemini API key")
-  System_Ext(gemini, "Gemini on Vertex AI / Gemini API", "Text, image and Live voice")
-  System_Ext(google, "Google OAuth, Calendar, Gmail", "Read-only, optional")
-  Rel(player, web, "Uses", "HTTPS")
-  Rel(web, api, "Calls", "JSON over HTTPS")
-  Rel(web, gemini, "Live voice session", "WebSocket, short-lived token from the API")
-  Rel(web, google, "Sign-in in the browser")
-  Rel(api, db, "Reads and writes")
-  Rel(api, gemini, "Generates text and pixel art")
-  Rel(api, google, "Verifies the token, reads Calendar and Gmail; tokens are never stored")
-  Rel(api, secrets, "Reads key at start")
+flowchart TB
+  player(["Player"])
+  subgraph run["Cloud Run service: daylings (asia-southeast1)"]
+    web["Web app<br/>React, TypeScript, Vite"]
+    api["API<br/>Python, FastAPI<br/>game rules, stats, rooms, presence"]
+  end
+  db[("Firestore<br/>player state, memories, avatars")]
+  secrets["Secret Manager<br/>Gemini API key"]
+  gemini["Gemini<br/>Vertex AI and Gemini API"]
+  google["Google OAuth, Calendar, Gmail<br/>read-only, optional"]
+  player -->|HTTPS| web
+  web -->|JSON| api
+  web -.->|Live voice| gemini
+  api -->|text and pixel art| gemini
+  api --> db
+  api --> secrets
+  api -.->|verifies token, reads; never stores tokens| google
 ```
