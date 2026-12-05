@@ -367,3 +367,25 @@ QJ forwarded six gameplay ideas and wants to implement as many as practical befo
 - **Today's Episode:** requested private recap from today's confirmed quest completions/memories and world context, generated title/caption and optional Gemini illustration stored server-side. No invented events or false memories; exclude raw private Workspace content. Explicit generate action, no XP, never automatically share. Claude owns generation/cache/asset authorization and API; Codex designs postcard view when contract ready. No unsupported new API in frontend.
 
 Build priorities: playable home + camera + theme/pet art first; focus encounter and verified reward chest next; shared presence and episode after Claude publishes safe contracts. Keep existing sprint/photo/Workspace working and deployable. Test actual touch/keyboard walk, object activation, photo consent/review, level changes, focus pause/resume, reward animations, portal switching and two-user presence expiry before checking off.
+
+---
+
+## Player-facing language — Weekly Adventure, Quest Pace and Campfire Reflection (QJ)
+
+Keep the proven personal Scrum engine, but do not make the player feel like a project manager. Use these player-facing terms consistently in HUD, quest board, adventure journal, focus encounters, Gemini voice and pitch. Backend contracts/internal identifiers stay unchanged.
+
+| Internal / technical term | In-game name |
+| --- | --- |
+| Weekly sprint | Weekly Adventure |
+| Sprint goal | Adventure goal |
+| Story points | Effort points (EP), separate from XP |
+| Sprint commitment | Adventure plan |
+| Sprint velocity | Quest Pace (completed EP per closed, committed week) |
+| Backlog | Quest log / carry-over quests |
+| Capacity | Time budget |
+| Sprint progress | Adventure progress |
+| Focus session | Co-op Focus |
+| Estimate accuracy | Effort insights |
+| Retrospective | Campfire Reflection |
+
+Show the definition of Quest Pace beside the number and the genuine empty-history state. No renamed metric may mislead: EP is effort, XP is a reward, duration is minutes; the timer does not award XP. Weekly Adventure still runs Monday–Sunday in Singapore for the demo; committed weeks, velocity thresholds, focus logging and confirmation remain unchanged. Technical docs can retain Scrum terminology in parentheses. Pitch narration should emphasise the RPG experience and explain that Gemini uses personal Scrum underneath to plan realistic quests.
