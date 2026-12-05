@@ -1,0 +1,8 @@
+/* Hands-free "Hey Dayling": menu switch and the ear badge on the Talk button. */
+.hf-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.hf-switch{flex:none;min-width:34px;padding:1px 5px;border:2px solid var(--ink,#3a2e22);background:#fff;font-size:11px;text-align:center}
+.hf-switch.on{background:var(--sage,#8db280)}
+.hf-error{padding:8px 12px;border-bottom:2px solid #e2d3ac;background:#f6dccb;color:#7a3a25;font-size:12px;overflow-wrap:anywhere}
+.hf-ear{position:absolute;top:-10px;right:-10px;width:30px;height:30px;display:grid;place-items:center;background:var(--cream,#fbefcf);color:var(--ink,#3a2e22);border:3px solid var(--ink,#3a2e22);animation:hf-ear 1.4s steps(2,end) infinite}
+@keyframes hf-ear{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.hf-ear{animation:none}}

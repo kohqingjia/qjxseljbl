@@ -7,6 +7,8 @@ import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
 import { WorldClock, WorldSync } from './WorldLayer';
 import type { Profile, World } from './playerStore';
+import { RoomStage, RoomPortals, noteRoomOffer } from './Rooms';
+import { useHandsFree, HandsFreeMenuItem, HandsFreeEar } from './HandsFree';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
 type Priority = 'high'|'medium'|'low';
@@ -173,7 +175,7 @@ export default function App(){
        const unticked=stateRef.current.quests.filter(q=>q.status==='active'&&!a.questIds.includes(q.id)).map(q=>norm(q.title));
        const questTitles=a.questTitles.filter(t=>{const n=norm(t);return n&&!unticked.some(u=>u===n||u.includes(n)||n.includes(u));});
        const result=await api<{state:GameState;reward:Reward|null;duplicate:boolean}>('/api/activities/confirm',{player,summary:a.summary.trim(),category:a.category,questTitles,questIds:a.questIds,memoryTitle:a.memoryTitle.trim()||undefined});
-       applyState(result.state);setPreview(null);
+       applyState(result.state);setPreview(null);noteRoomOffer(result);
        if(result.duplicate){setMessage('That moment is already logged. No extra XP was awarded.');session.current?.sendText('[The activity was already logged. No additional reward.]');}
        else if(result.reward)playReward(result.reward);
      }
@@ -186,6 +188,7 @@ export default function App(){
  async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
  function patchQuest(i:number,patch:Partial<DraftQuest>){setPreview(p=>p?.kind==='quests'?{...p,quests:p.quests.map((q,j)=>j===i?{...q,...patch}:q)}:p);}
  function patchActivity(patch:Partial<Activity>){setPreview(p=>p?.kind==='activity'?{...p,activity:{...p.activity,...patch}}:p);}
+ const handsFree=useHandsFree(startVoice,running,loaded&&!!voiceConfig,setError);
  const shownLine=useTypewriter(message);
  const shownXp=useTickUp(sprite.xp,sprite.level);
  const xpFill=Math.min(1,shownXp/Math.max(1,sprite.xpToNext));
@@ -199,14 +202,15 @@ export default function App(){
    ?<img key={m.souvenir.imageUrl} className="souvenir-img" src={m.souvenir.imageUrl} alt="" draggable={false} onError={()=>setBrokenArt(b=>({...b,[m.id]:true}))}/>
    :<span className={big?'souvenir-emoji big':'souvenir-emoji'} aria-hidden="true">{m.souvenir.emoji}</span>;
  return <div className="game">
-  <div className="stage"><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
+  <div className="stage"><RoomStage player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} mood={mood} audioLevel={modelLevel}><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
    <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel}/>
    {shelf.map((m,i)=><button key={m.id} className={'souvenir'+(m.id===freshMemory?' drop':'')} style={{left:SHELF_SLOTS[i]/7.2+'%'}} aria-label={'Memory: '+m.title} title={m.title} onClick={()=>setOpenMemory(m.id)}>{art(m)}</button>)}
    {(suggesting||suggestion)&&<div className="thought" role="status" style={{left:(pipAt[0]+48)/7.2+'%',top:(pipAt[1]-34)/4.4+'%'}}>
      {suggesting?<p className="thought-dots">…</p>:<><p><b>Tomorrow:</b> {suggestion?.suggestion}</p>{suggestion?.reason&&<small>{suggestion.reason}</small>}</>}
      <button className="thought-close" aria-label="Dismiss thought" onClick={()=>{suggestionSeq.current++;setSuggesting(false);setSuggestion(null);}}><Pixel d={CROSS} size={12}/></button>
    </div>}
-  </PublicPlaceTravel></div>
+   <RoomPortals state={state}/>
+  </PublicPlaceTravel></RoomStage></div>
 
   <WorldSync world={state.world} profile={state.profile}/>
   <div className="hud hud-tl panel">
@@ -257,7 +261,7 @@ export default function App(){
    <button className="dock-btn" aria-expanded={boardOpen} disabled={!loaded} onClick={()=>setBoardOpen(true)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
    <button className="dock-btn" disabled={!memories.length} onClick={()=>setOpenMemory(memories[memories.length-1].id)}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
    {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
-   {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span></button>
+   {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span><HandsFreeEar control={handsFree}/></button>
    :<div className={'talk live '+voiceState} role="status"><span>{voiceState==='connecting'?'Waking…':voiceState==='speaking'?'Speaking':muted?'Muted':'Listening'}</span><span className="meter"><span style={{transform:'scaleX('+Math.min(1,(voiceState==='speaking'?modelLevel:muted?0:micLevel)*3.5)+')'}}/></span></div>}
    {running&&<button className="dock-btn mini danger" onClick={stopVoice}><span>End</span></button>}
    <button className="dock-btn" disabled={!loaded||busy} onClick={()=>manualActivity()}><Pixel d={PLUS} size={24}/><span>Log</span></button>
@@ -267,6 +271,7 @@ export default function App(){
      {!confirmReset?<>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
+      <HandsFreeMenuItem control={handsFree}/>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
       <NewPlayerMenuItem disabled={busy}/>
@@ -279,7 +284,7 @@ export default function App(){
    </div>
   </nav>
 
-  {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
+  {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);noteRoomOffer(r);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
 
   {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
 
