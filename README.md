@@ -27,6 +27,8 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Seeded demo reset and in-page confirmation
 - [x] Responsive game UI and reduced-motion support
 - [x] Living Singapore clock/weather, keyboard walking and Add to Home Screen manifest
+- [x] Tap/click-to-walk across home, personal rooms and shared venues (Claude reports live browser verification)
+- [ ] Direct interactive laptop, shelf, bed, mailbox and camera shortcuts (components in PR #10; integration pending)
 - [x] Optional hands-free wake phrase implementation (real-device verification pending)
 - [ ] Final mobile/desktop usability and full live demo regression test
 
@@ -41,7 +43,8 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Structured receipt amounts, currency, merchant and expense history
 - [x] Character journal with memory collection and activity timeline
 - [ ] Searchable journal and calendar browsing
-- [ ] Illustrated daily/weekly life replay
+- [ ] Gemini-illustrated daily postcard / life replay (generation contract needed)
+- [ ] Explicit camera/gallery preview, Gemini analysis consent and proposal review (PR #10)
 
 ### Character progression and personal realms
 - [x] Backend character title, six lifestyle attributes and nine achievements
@@ -58,6 +61,10 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Gemini-generated reusable animation atlases for each personalised character
 - [ ] Gemini-generated personal room artwork and new realm themes, saved and reused
 - [ ] Coins, inventory, furniture shop and room customisation
+- [ ] Level/theme-based decor and lifestyle pet (furniture work in progress; PR #10 reusable art)
+- [x] Demo shared-venue presence with other avatars and movement (in-memory, 5-second TTL; not production multiplayer)
+- [ ] Opt-in venue join/leave and polling improvements (PR #10)
+- [ ] Secure public presence identities/assets, shared storage and fixed emotes
 - [ ] Opt-in friend invitations, realm visits and shared activities
 - [x] Shared real-world place catalog, demo office teleport and Home return (PR #7)
 - [ ] Opt-in venue lookup and generated shared place art cached by canonical place ID
@@ -67,6 +74,7 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Gemini context based on existing quests and memories
 - [x] Basic daily suggestions using confirmed history
 - [x] Co-working focus timer and confirmed per-quest actual duration logging (PR #8)
+- [ ] Cozy focus encounter and actual reward chest (PR #10; encounter wired, chest mount pending)
 - [x] Quest board: AI suggestions, accept/finish/forfeit, reward previews and saved Maps destinations
 - [x] Weekly sprint commitment, time budget, carry-over and history
 - [ ] Advanced backlog management, recurring quests and task edits
