@@ -3,6 +3,7 @@ import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
 import PhotoPicker from './PhotoPicker';
 import SprintPlanner from './SprintPlanner';
+import BuddyList from './BuddyList';
 import Workspace from './Workspace';
 import { initGoogle } from './googleLink';
 import { GoogleMenuItem } from './Workspace';
@@ -113,6 +114,7 @@ export default function App(){
  const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [decorOpen,setDecorOpen]=useState(false);
+ const [buddyOpen,setBuddyOpen]=useState(false);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
  const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
@@ -287,6 +289,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDecorOpen(true);}}>Decorate home</button>
+      <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);setBuddyOpen(true);}}>Buddy List</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly Adventure</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDeskOpen(true);}}>Mailbox and calendar</button>
       <GoogleMenuItem/>
@@ -308,6 +311,7 @@ export default function App(){
   {deskOpen&&<Workspace player={player} onClose={()=>setDeskOpen(false)} onError={setError} onReview={qs=>{setDeskOpen(false);setPreview({kind:'quests',quests:qs.map(q=>({title:q.title,category:category(q.category),effort:q.effort,minutes:q.minutes,priority:q.priority}))});}}/>}
   {sprintOpen&&<SprintPlanner player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onClose={()=>setSprintOpen(false)} onOpenQuests={()=>{setSprintOpen(false);setBoardOpen(true);}} onPlan={()=>{setSprintOpen(false);if(running)session.current?.sendText('Help me plan my week.');else startVoice();}}/>}
   {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
+  {buddyOpen&&<BuddyList key={player} player={player} level={sprite.level} onClose={()=>setBuddyOpen(false)}/>}
   <HomeSync state={state}/>{decorOpen&&<FurniturePanel player={player} onState={s=>applyState(s as GameState)} onClose={()=>setDecorOpen(false)}/>}
 
   {memoryCard&&<div className="overlay" onClick={()=>setOpenMemory(null)}><section className="panel memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-heading" onClick={e=>e.stopPropagation()}>

@@ -99,6 +99,9 @@ app.include_router(home_router)
 from .workspace import router as workspace_router  # noqa: E402
 
 app.include_router(workspace_router)
+from .buddies import router as buddies_router  # noqa: E402
+
+app.include_router(buddies_router)
 
 # Framework-free browser voice module, importable as /voice/live-client.js
 app.mount("/voice", StaticFiles(directory=VOICE_DIR, check_dir=False), name="voice")
