@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice test</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  button, input { font: inherit; padding: .5rem .9rem; }
+  #log { margin-top: 1rem; border: 1px solid #ccc; border-radius: 8px; padding: .75rem; min-height: 12rem; white-space: pre-wrap; }
+  .user { color: #1a56c4; } .model { color: #1d6b3a; } .err { color: #b3261e; }
+  meter { width: 8rem; }
+</style>
+<h1>Voice test (plumbing only)</h1>
+<p>Checks the mic, the Gemini 4 Live connection and playback. Not the product UI.</p>
+<p>
+  <button id="start">Start with mic</button>
+  <button id="startText">Start without mic</button>
+  <button id="stop" disabled>Stop</button>
+  <span id="state">idle</span>
+</p>
+<p>Mic <meter id="mic" max="0.3"></meter> Model <meter id="model" max="0.3"></meter></p>
+<form id="f"><input id="t" placeholder="Type instead of speaking" size="36"> <button>Send</button></form>
+<div id="log"></div>
+<script type="module">
+  import { LiveSession } from "./live-client.js";
+  const $ = (id) => document.getElementById(id);
+  let session, last = {};
+  function line(role, text, finished) {
+    if (!last[role]) { last[role] = document.createElement("div"); last[role].className = role; last[role].textContent = role + ": "; $("log").append(last[role]); }
+    last[role].textContent += text;
+    if (finished) last[role] = null;
+  }
+  function begin(useMic) {
+    session = new LiveSession({ useMic, systemInstruction: "You are a friendly test assistant. Keep every reply to one short sentence." });
+    session.addEventListener("state", (e) => { $("state").textContent = e.detail; $("stop").disabled = e.detail === "closed"; });
+    session.addEventListener("transcript", (e) => line(e.detail.role, e.detail.text, e.detail.finished));
+    session.addEventListener("turncomplete", () => { last = {}; });
+    session.addEventListener("level", (e) => { $("mic").value = e.detail.mic; $("model").value = e.detail.model; });
+    session.addEventListener("error", (e) => { const d = document.createElement("div"); d.className = "err"; d.textContent = "error: " + e.detail.message; $("log").append(d); });
+    session.start();
+  }
+  $("start").onclick = () => begin(true);
+  $("startText").onclick = () => begin(false);
+  $("stop").onclick = () => session && session.stop();
+  $("f").onsubmit = (e) => { e.preventDefault(); session && session.sendText($("t").value); $("t").value = ""; };
+</script>

@@ -34,11 +34,11 @@ The teammate's machine has **no access to QJ's local key file or gcloud login**.
 - Deploy (Claude Code only): `gcloud run deploy daylings --source . --region asia-southeast1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest`
 
 ## The idea
-See `PLAN.md` (written by Codex from the plan agreed with QJ). _TODO: one-paragraph summary here once PLAN.md exists._
+**Daylings** — a cosy pixel-art life-sim where a sprite grows from the player's real day. Core flow: talk to the sprite (Gemini 4 Live) → it proposes today's quests → player confirms → later tells it what they did → backend awards XP, a memory appears in the room → Gemini suggests one adjustment for tomorrow. Full plan: `PLAN.md`.
 
 ## Stack
 - Backend: Python 3.12 + FastAPI, `google-genai` >= 3.2 (`v1beta`), one Cloud Run service named `daylings`.
-- Frontend: _TODO — Codex proposes in PLAN.md; must build to static files in `web/dist`._
+- Frontend (Codex): Vite + React + TypeScript + Tailwind in `web/`. Build `cd web && npm ci && npm run build` → `web/dist`, served by FastAPI. Confirmed.
 
 ## Who owns what
 Split by **person first**, then by agent. One owner per folder/file. Do not edit files owned by
@@ -46,10 +46,11 @@ someone else (human or agent) — leave a note in your handoff file instead.
 
 | Area | Person | Agent | Paths |
 |---|---|---|---|
-| Design + frontend UI (look, layout, components, copy) | QJ | Codex | _TODO once stack is set_ |
-| Backend, Gemini integration (prompts, model calls, tools, agents), API contract, deploy | QJ | Claude Code | _TODO_ |
-| Tasks handed out by Claude Code (see "Gemini task queue") | QJ | Antigravity / Gemini | only the paths named in each task |
-| _TODO_ | Teammate | | |
+| Design + frontend UI (look, layout, components, copy, sprite animation) | QJ | Codex | `web/` |
+| Backend, all Gemini work (voice persona, tools, prompts, model calls), voice module, API contract, Dockerfile, deploys | QJ | Claude Code | `server/`, `voice/`, `Dockerfile`, `AGENTS.md` |
+| _TODO_ | Edsel | | |
+
+Antigravity is not being used (QJ, 11:45). Gemini does its work **inside the product** through API calls.
 
 **Claude Code is the orchestrator**: it keeps the Contract section current, writes the Gemini task
 queue, reviews what comes back, and is the only one that deploys. Codex owns how the product looks
@@ -65,25 +66,78 @@ Deploys to Cloud Run: **Claude Code only** (it holds the gcloud login).
 - If the API contract changes, update the Contract section below in the same commit.
 
 ## Contract (API routes / data shapes)
-Backend is FastAPI in `server/` (owner: Claude Code). It also serves the built frontend from `web/dist`.
+Backend is FastAPI in `server/` (owner: Claude Code). All routes are live and tested. Base: same origin.
+`player` is any stable string the frontend generates once and keeps in `localStorage` (e.g. a UUID).
 
-**`GET /api/health`** → `{ "ok": true, "live_model": "gemini-4-live", "key_configured": true }`
+### Voice — use the ready-made module, do not write a transport
+**Decision (QJ + Claude, 11:50): the browser connects to Gemini 4 Live directly with a single-use,
+short-lived token minted by our backend. There is no backend audio relay.** The API key never
+reaches the browser; this is Google's recommended pattern and has lower voice latency. This
+supersedes the earlier "audio goes through our backend" line.
 
-**`POST /api/live-token`** (no body) → starts one voice session
-```json
-{ "token": "auth_tokens/…", "expiresAt": "ISO time", "model": "models/gemini-4-live", "wsUrl": "wss://generativelanguage.googleapis.com/ws/…BidiGenerateContentConstrained" }
+`voice/live-client.js` (served at `/voice/live-client.js`, plain ES module, no build step) already does
+mic capture, 16 kHz encoding, playback, barge-in, transcripts and tool calls. Tested in Chrome.
+
+```js
+import { LiveSession } from "/voice/live-client.js";   // in Vite: copy voice/ into web/src/voice or import via URL
+const cfg = await (await fetch(`/api/live-config?player=${id}`)).json();
+const s = new LiveSession({
+  systemInstruction: cfg.systemInstruction,
+  tools: cfg.tools,
+  onToolCall: async (name, args) => {          // show the preview card, then return this:
+    return { status: "shown_to_player", note: "Waiting for the player to confirm on screen." };
+  },
+});
+s.addEventListener("state", e => {});       // "connecting" | "listening" | "speaking" | "closed"
+s.addEventListener("transcript", e => {});  // { role: "user"|"model", text, finished }  (text is a chunk: append)
+s.addEventListener("level", e => {});       // { mic: 0..~0.3, model: 0..~0.3 }  drive sprite mouth / orb
+s.addEventListener("toolcall", e => {});    // { name, args, response }
+s.addEventListener("error", e => {});       // { message }  show it
+await s.start();        // MUST be inside a click/tap handler
+s.sendText("...");      // typed input, or to tell the sprite something happened (see below)
+s.setMuted(true); s.stop();
 ```
-- Token is **single-use** and must open its WebSocket **within 1 minute**. Ask for a fresh one per session.
-- Browser connects to `${wsUrl}?access_token=${token}` and sends the first frame:
-  `{"setup":{"model":<model>,"generationConfig":{"responseModalities":["AUDIO"]},"inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"…"}]}}}`
-  then waits for `{"setupComplete":{}}`.
-- Mic → `{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"<base64 16-bit PCM mono>"}}}`
-- Model audio arrives in `serverContent.modelTurn.parts[].inlineData` as `audio/pcm;rate=24000` (base64).
-- Transcripts: `serverContent.inputTranscription.text` / `outputTranscription.text`. On `serverContent.interrupted: true`, stop playback and clear the audio queue. A turn ends on `serverContent.turnComplete`.
-- Errors: `429` (too many sessions from one IP), `502 {"error": "..."}` (Gemini refused), `503` (key not configured). Show the `error` text to the user.
+Plain test page: `/voice/test.html`.
 
-Reference implementation of the browser side (audio worklets, playback queue):
-`google-gemini/gemini-live-api-examples` → `gemini-live-ephemeral-tokens-websocket/frontend/`.
+**Tool calls the sprite makes** (arrive in `onToolCall`; nothing is saved until the player confirms):
+- `propose_quests` → `{ quests: [{ title, category, effort (1|2|3|5|8), minutes, priority ("high"|"medium"|"low") }] }`
+  Show the editable preview. It may be called again with a revised list: replace the preview.
+- `log_activity` → `{ summary, category, completed_quest_titles: string[], memory_title?: string }`
+  Show the confirmation card.
+
+After the player confirms and the POST below succeeds, tell the sprite so it reacts aloud:
+`s.sendText("[The player confirmed the quests.]")` or
+`s.sendText("[The player confirmed. Reward: 95 XP, level up to 2, new memory 'Ramen night'.]")`.
+If they cancel: `s.sendText("[The player dismissed the card.]")`.
+
+### Game state
+**`GET /api/state?player=ID`** → state:
+```json
+{ "playerId": "…",
+  "sprite": { "name": "Pip", "level": 1, "xp": 0, "xpToNext": 60, "mood": "curious|focused|proud|content", "spot": "bed|desk|shelf|room" },
+  "quests": [{ "id": "a1b2c3d4", "title": "…", "category": "study", "effort": 5, "minutes": 120, "priority": "high", "status": "active|done", "day": "2026-12-05", "rewardXp": 50 }],
+  "memories": [{ "id": "…", "title": "…", "category": "social", "note": "…", "date": "2026-12-05", "questIds": ["…"], "souvenir": { "kind": "standard", "emoji": "🎈", "label": "Standard collectible" } }],
+  "timeline": [{ "at": "2026-12-05", "kind": "plan|activity", "text": "…", "xp": 95 }] }
+```
+Categories: `study work fitness social food rest chores creative other`.
+
+**`POST /api/quests/confirm`** body `{ player, quests: [{ title, category, effort, minutes, priority }] }`
+→ `{ state, added: [quest] }`. Duplicate titles are skipped. Sprite moves to `desk`.
+
+**`POST /api/activities/confirm`** body `{ player, summary, category, questTitles: string[], questIds?: string[], memoryTitle?: string, idempotencyKey?: string }`
+→ `{ state, reward: { xp, completedQuests: [quest], memory | null, levelBefore, levelAfter, levelUp }, duplicate: false }`
+Pass `completed_quest_titles` from the tool call as `questTitles`. Sending the same activity twice returns
+`{ duplicate: true, reward: null }` and awards nothing. XP = effort × 10 per quest, +15 for a memory. The backend is the only source of XP and levels.
+
+**`GET /api/suggestion?player=ID`** → `{ suggestion, reason, model }` — Gemini's one adjustment for tomorrow (takes 1–3 s; load it after the reward animation).
+
+**`GET /api/live-config?player=ID`** → `{ systemInstruction, tools, spriteName }` — fetch fresh before each voice session (it contains current quests and memories).
+
+**`POST /api/live-token`** → used internally by `LiveSession`. **`POST /api/reset?player=ID`** → fresh state (for the demo). **`GET /api/health`**.
+
+Errors are JSON `{ "detail": "…" }` or `{ "error": "…" }` with 4xx/5xx: show the text.
+
+Not built yet (stretch, only after the core flow is deployed and working): meal photo upload and generated pixel-art souvenirs. Use the `standard` souvenir (emoji + label) for now.
 
 ## Gemini task queue (written by Claude Code, done in Antigravity)
 Each task: goal, exact files it may touch, inputs/outputs, how to check it.

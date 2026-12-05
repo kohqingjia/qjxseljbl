@@ -21,6 +21,7 @@ LIVE_WS_URL = (
 )
 TOKEN_TTL_MINUTES = 30
 TOKENS_PER_IP_PER_MINUTE = 10
+VOICE_DIR = Path(__file__).parent.parent / "voice"
 WEB_DIR = Path(os.environ.get("WEB_DIR", Path(__file__).parent.parent / "web" / "dist"))
 
 app = FastAPI(title="justbuildlah backend")
@@ -80,6 +81,13 @@ def live_token(request: Request):
         "wsUrl": LIVE_WS_URL,
     }
 
+
+from .game import router as game_router  # noqa: E402
+
+app.include_router(game_router)
+
+# Framework-free browser voice module, importable as /voice/live-client.js
+app.mount("/voice", StaticFiles(directory=VOICE_DIR, check_dir=False), name="voice")
 
 if WEB_DIR.is_dir():
     app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets", check_dir=False), name="assets")
