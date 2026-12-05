@@ -22,3 +22,6 @@
 .stage{transition:transform .5s cubic-bezier(.3,.7,.2,1)}
 .stage.shelf-zoom{transform:translate(-50%,-50%) scale(2.1)!important;transform-origin:72% 26%}
 @media (prefers-reduced-motion:reduce){.stage{transition:none}}
+
+/* Phones: keep the Adventure chip clear of the wrapped clock chip. */
+@media(max-width:640px){.sprint-chip{margin-top:10px}}

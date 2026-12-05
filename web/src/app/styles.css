@@ -207,7 +207,7 @@ button.talk:active:not(:disabled){transform:translateY(-13px);box-shadow:0 1px 0
 }
 .stage:has(.room-art)::after{
   content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:0;transform:translateX(-50%);width:100vw;height:100%;
-  background:url('/daylings/places/home-edge-left.svg') left center / auto 100% no-repeat,url('/daylings/places/home-edge-right.svg') right center / auto 100% no-repeat;
+  background:none; /* edge furniture removed: it was cut off by the room and did not line up; the sides are plain wall and floor */
   image-rendering:pixelated;
 }
 .stage:has(.room-scene[data-template="gym"]){--edge-wall:#d6dfd6;--edge-line:#bcc9bd;--edge-base:#56615b;--edge-floor:#6b756e;--edge-grain:#5c665f}
