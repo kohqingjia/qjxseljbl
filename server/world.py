@@ -386,3 +386,27 @@ def forfeit_quest(body: QuestAction):
         quest["status"] = "forfeited"
         _save(state)
         return {"state": _public(state)}
+
+
+class QuestLocation(BaseModel):
+    player: str
+    questId: str
+    label: str | None = Field(default=None, max_length=80, description="Place name the PLAYER typed, e.g. 'ActiveSG Gym Clementi'. null clears it.")
+    address: str | None = Field(default=None, max_length=160)
+
+
+@router.post("/quests/location")
+def set_quest_location(body: QuestLocation):
+    """Set, correct or clear the real-world destination of a quest. Only ever what the player entered: the server never invents a place."""
+    with _lock:
+        state = _get(body.player)
+        quest = next((q for q in state["quests"] + state.get("available", []) if q["id"] == body.questId), None)
+        if not quest:
+            raise HTTPException(404, "no such quest")
+        label = (body.label or "").strip()
+        if label:
+            quest["location"] = {"label": label, "address": (body.address or "").strip() or None, "source": "player"}
+        else:
+            quest.pop("location", None)
+        _save(state)
+        return {"state": _public(state), "quest": quest}

@@ -203,6 +203,10 @@ Available quests also have `note` (the quest giver's one-line description) and `
 - **`POST /api/quests/suggest`** `{ player }` → `{ state, model }` — Gemini writes three quests for today from the player's focus, history, time and weather (2–4 s). Call when the Available tab is opened empty, and from a "New quests" button.
 - **`POST /api/quests/accept`** `{ player, questId }` → `{ state, quest }` (Available → In progress; the id changes, use the returned one).
 - **`POST /api/quests/forfeit`** `{ player, questId }` → `{ state }` (no penalty). Quest `status` is now `active|done|forfeited`.
+- **`POST /api/quests/location`** `{ player, questId, label: "ActiveSG Gym Clementi" | null, address? }` → `{ state, quest }`. Sets, corrects or clears (`label: null`) the quest's
+  real-world destination; works on Available and In-progress quests and survives Accept (the id changes, the location stays). Quests then carry
+  `location: { label, address | null, source: "player" }`. Only the player's own text is stored: Gemini never supplies a place. Navigate button =
+  `https://www.google.com/maps/dir/?api=1&destination=<encodeURIComponent(address || label)>` opened by a direct click.
 - Finishing is unchanged: `POST /api/activities/confirm` with `questIds: [id]` (a "Finish quest" button can send `summary: "Finished: <title>"`).
 
 ### "Hey Dayling" wake phrase (built, untested with a real voice)
