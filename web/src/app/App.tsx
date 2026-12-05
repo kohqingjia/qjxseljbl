@@ -3,6 +3,8 @@ import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
 import PhotoPicker from './PhotoPicker';
 import SprintPlanner from './SprintPlanner';
+import Workspace from './Workspace';
+import { initGoogle } from './googleLink';
 import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
@@ -103,6 +105,8 @@ export default function App(){
  const [trackerOpen,setTrackerOpen]=useState(true);
  const [boardOpen,setBoardOpen]=useState(false);
  const [sprintOpen,setSprintOpen]=useState(false);
+ const [deskOpen,setDeskOpen]=useState(false);
+ useEffect(()=>{void initGoogle();},[]);
  const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
@@ -275,6 +279,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly sprint</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDeskOpen(true);}}>Mailbox and calendar</button>
       <HandsFreeMenuItem control={handsFree}/>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
@@ -290,6 +295,7 @@ export default function App(){
 
   {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);noteRoomOffer(r);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
 
+  {deskOpen&&<Workspace player={player} onClose={()=>setDeskOpen(false)} onError={setError} onReview={qs=>{setDeskOpen(false);setPreview({kind:'quests',quests:qs.map(q=>({title:q.title,category:category(q.category),effort:q.effort,minutes:q.minutes,priority:q.priority}))});}}/>}
   {sprintOpen&&<SprintPlanner player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onClose={()=>setSprintOpen(false)} onOpenQuests={()=>{setSprintOpen(false);setBoardOpen(true);}} onPlan={()=>{setSprintOpen(false);if(running)session.current?.sendText('Help me plan my week.');else startVoice();}}/>}
   {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
 

@@ -93,6 +93,9 @@ app.include_router(world_router)
 from .sprint import router as sprint_router  # noqa: E402
 
 app.include_router(sprint_router)
+from .workspace import router as workspace_router  # noqa: E402
+
+app.include_router(workspace_router)
 
 # Framework-free browser voice module, importable as /voice/live-client.js
 app.mount("/voice", StaticFiles(directory=VOICE_DIR, check_dir=False), name="voice")
