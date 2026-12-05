@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { AvatarSprite } from './Onboarding';
 import { useAvatarUrl } from './playerStore';
 import './rooms.css';
-import { useWalk } from './useWalk';
+import { useWalk, tapFloor } from './useWalk';
 
 const ROOM_BOUNDS = { minX: 60, maxX: 660, minY: 300, maxY: 372 };
 
@@ -109,11 +109,10 @@ export function RoomPortals({ state }: { state: { rooms?: Room[]; sprite: unknow
   })}</>;
 }
 
-function RoomCharacter({ mood, audioLevel, at }: { mood: Mood; audioLevel: number; at: [number, number] }) {
+function RoomCharacter({ mood, audioLevel, walk }: { mood: Mood; audioLevel: number; walk: ReturnType<typeof useWalk> }) {
   const avatar = useAvatarUrl();
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => setTick(v => (v + 1) % 60), 180); return () => window.clearInterval(t); }, []);
-  const walk = useWalk(at, ROOM_BOUNDS);
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const flip = walk.manual && walk.dir < 0;
   return <g transform={`translate(${walk.pos[0] - 73 + (flip ? 145.6 : 0)} ${walk.pos[1] - 139}) scale(${flip ? -1.3 : 1.3} 1.3)`}>
@@ -124,6 +123,7 @@ function RoomCharacter({ mood, audioLevel, at }: { mood: Mood; audioLevel: numbe
 
 function RoomScene({ room, state, mood, audioLevel }: { room: Room; state: RoomsState; mood: Mood; audioLevel: number }) {
   const m = meta(room.template);
+  const walk = useWalk(m.spawn, ROOM_BOUNDS);
   const layer = useGameLayer();
   const [artFailed, setArtFailed] = useState(false);
   const [brokenImg, setBrokenImg] = useState<Record<string, boolean>>({});
@@ -141,11 +141,12 @@ function RoomScene({ room, state, mood, audioLevel }: { room: Room; state: Rooms
   const quests = (state.quests ?? []).filter(q => q.status === 'done' && inRoom(q.category)).slice().reverse();
   const count = memories.length + quests.length;
   return <>
-    <svg className="room-scene" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
+    <svg className="room-scene lw-walkable" onPointerDown={e=>tapFloor(e,walk,300)} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
       {artFailed
         ? <><image href="/daylings/room-reference.svg" width="720" height="440" /><rect width="720" height="440" fill={m.tint} opacity=".28" /></>
         : <image href={'/daylings/rooms/' + room.template + '.svg'} width="720" height="440" onError={() => setArtFailed(true)} />}
-      <RoomCharacter mood={mood} audioLevel={audioLevel} at={m.spawn} />
+      {walk.target&&<ellipse className="lw-walk-marker" cx={walk.target[0]} cy={walk.target[1]} rx="15" ry="6" fill="none" stroke="#536e50" strokeWidth="2"/>}
+      <RoomCharacter mood={mood} audioLevel={audioLevel} walk={walk} />
     </svg>
     <div className="room-bar">
       <button ref={homeBtn} type="button" className="room-btn" onClick={() => set({ visiting: null })} aria-label="Go back home"><Px d={HOME} size={20} /><span>Home</span></button>
