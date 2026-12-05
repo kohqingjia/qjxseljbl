@@ -235,7 +235,7 @@ export default function App(){
    </div>
    {fx&&fx.xp>0&&<div key={fx.key} className="xp-gain" role="status">+{fx.xp} XP</div>}
    <WorldClock/>
-   {loaded&&state.sprint&&<button className="sprint-chip" onClick={()=>setSprintOpen(true)} aria-label="Open weekly sprint">Sprint {state.sprint.completedPoints}/{state.sprint.committedPoints??state.sprint.scopePoints} pts</button>}
+   {loaded&&state.sprint&&<button className="sprint-chip" onClick={()=>setSprintOpen(true)} aria-label="Open weekly adventure">Adventure {state.sprint.completedPoints}/{state.sprint.committedPoints??state.sprint.scopePoints} EP</button>}
   </div>
 
   <div className="hud hud-tr">
@@ -287,7 +287,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDecorOpen(true);}}>Decorate home</button>
-      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly sprint</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly Adventure</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDeskOpen(true);}}>Mailbox and calendar</button>
       <GoogleMenuItem/>
       <HandsFreeMenuItem control={handsFree}/>
@@ -324,7 +324,7 @@ export default function App(){
    <h2 id="sheet-heading">{preview.kind==='quests'?'Quest scroll':'Journal page'}</h2>
    <p className="sheet-intro">{preview.kind==='quests'?'Change anything you like, then accept.':'Tick what you finished. Name the memory to keep a souvenir.'}</p>
    {error&&<div className="inline-error" role="alert">{error}</div>}
-   <form onSubmit={confirm}>{preview.kind==='quests'?<div className="sheet-body">{preview.quests.map((q,i)=><div key={i} className="proposal-edit"><label className="wide">Quest<input className="field" required maxLength={80} autoFocus={i===0} value={q.title} disabled={busy} onChange={e=>patchQuest(i,{title:e.target.value})}/></label><label>Category<select className="field" value={q.category} disabled={busy} onChange={e=>patchQuest(i,{category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Effort<select className="field" value={q.effort} disabled={busy} onChange={e=>patchQuest(i,{effort:Number(e.target.value)})}>{efforts.map(n=><option key={n}>{n}</option>)}</select></label><label>Minutes<input className="field" required type="number" min={5} max={600} value={q.minutes} disabled={busy} onChange={e=>patchQuest(i,{minutes:Number(e.target.value)})}/></label><label>Priority<select className="field" value={q.priority} disabled={busy} onChange={e=>patchQuest(i,{priority:e.target.value as Priority})}><option>high</option><option>medium</option><option>low</option></select></label></div>)}</div>
+   <form onSubmit={confirm}>{preview.kind==='quests'?<div className="sheet-body">{preview.quests.map((q,i)=><div key={i} className="proposal-edit"><label className="wide">Quest<input className="field" required maxLength={80} autoFocus={i===0} value={q.title} disabled={busy} onChange={e=>patchQuest(i,{title:e.target.value})}/></label><label>Category<select className="field" value={q.category} disabled={busy} onChange={e=>patchQuest(i,{category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Effort (EP)<select className="field" value={q.effort} disabled={busy} onChange={e=>patchQuest(i,{effort:Number(e.target.value)})}>{efforts.map(n=><option key={n}>{n}</option>)}</select></label><label>Minutes<input className="field" required type="number" min={5} max={600} value={q.minutes} disabled={busy} onChange={e=>patchQuest(i,{minutes:Number(e.target.value)})}/></label><label>Priority<select className="field" value={q.priority} disabled={busy} onChange={e=>patchQuest(i,{priority:e.target.value as Priority})}><option>high</option><option>medium</option><option>low</option></select></label></div>)}</div>
    :<div className="sheet-body journal-fields">
     <label htmlFor="activity">What happened?</label><textarea id="activity" className="field" required maxLength={300} rows={3} autoFocus disabled={busy} value={preview.activity.summary} onChange={e=>patchActivity({summary:e.target.value})}/>
     <label htmlFor="category">Category</label><select id="category" className="field" value={preview.activity.category} disabled={busy} onChange={e=>patchActivity({category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select>
