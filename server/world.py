@@ -289,7 +289,7 @@ class BoardIn(BaseModel):
 @router.post("/quests/suggest")
 def suggest_quests(body: BoardIn):
     """Gemini fills the 'Available' tab with three quests for today, based on the player's focus, history and the weather."""
-    from .main import client
+    from .game import text_client as game_text
 
     with _lock:
         state = _get(body.player)
@@ -324,7 +324,7 @@ def suggest_quests(body: BoardIn):
     items, used, last_error = None, None, None
     for model in TEXT_MODELS:
         try:
-            res = client().models.generate_content(model=model, contents=prompt,
+            res = game_text().models.generate_content(model=model, contents=prompt,
                                                    config={"response_mime_type": "application/json", "response_schema": schema})
             items, used = json.loads(res.text), model
             break

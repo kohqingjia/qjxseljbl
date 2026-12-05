@@ -222,6 +222,28 @@ The app must work on a phone in portrait: room scales to the viewport (`100dvh`,
 iOS does not zoom, tap targets ≥ 44 px. Add a web app manifest + icons + `apple-mobile-web-app-capable` so "Add to Home Screen" opens it
 full screen like an app.
 
+### Weekly sprint (built) — every number is measured, nothing is seeded
+`state.sprint` (on every state response), week = Monday–Sunday, Singapore time:
+```json
+{ "id": "2026-W49", "start": "2026-11-30", "end": "2026-12-06", "today": "2026-12-05", "daysLeft": 2,
+  "committed": true, "goal": "Ship the report and move twice", "budgetMinutes": 300, "committedAt": "…",
+  "committedPoints": 9, "scopePoints": 9, "completedPoints": 3, "remainingPoints": 6, "percent": 33,
+  "remainingMinutes": 140, "plannedMinutes": 200, "focusMinutes": 55,
+  "activeQuestIds": [], "completedQuestIds": [], "carryOverQuestIds": [],
+  "days": [{ "date": "2026-11-30", "completedPoints": 0, "future": false }, … 7 entries],
+  "estimateAccuracy": null | { "samples": 3, "estimatedMinutes": 200, "actualMinutes": 240, "ratio": 1.2 },
+  "history": [{ "id", "start", "end", "goal", "committedPoints", "completedPoints" }],
+  "velocity": null | { "pointsPerWeek": 8.5, "sprintsObserved": 3 }, "velocityNote": "Not enough history yet: …" }
+```
+- Before a commit, `committed` is false and `committedPoints` is null: show `scopePoints` labelled "planned so far", not a commitment.
+- `velocity` is null until two finished weeks with a committed sprint exist: show `velocityNote`, never a made-up number. `estimateAccuracy` needs 3 timed quests.
+- Finished quests now carry **`completedAt`** (ISO, +08:00) and optional **`actualMinutes`**. Quests finished before this change have no `completedAt` and are not counted.
+- **`POST /api/sprint/commit`** `{ player, goal?, budgetMinutes? }` → `{ state }`. Snapshots the open quests as this week's commitment (400 if there are none). Calling again re-commits.
+- **`POST /api/quests/time`** `{ player, questId, minutes }` → `{ state, quest }`. Adds focus minutes the player CONFIRMED after the co-working timer. Never finishes a quest, never gives XP.
+- `POST /api/activities/confirm` accepts optional **`actualMinutes`** (applied when exactly one quest is finished).
+- **`POST /api/sprint/retro`** `{ player }` → `{ retro: { summary, workloadAdjustment, estimateAdjustment, nextGoal, suggestedPoints }, model, basedOn }` (2–5 s, `502 { error }` on failure). Gemini writes it from the measured facts only.
+- The voice sprite and quest suggestions are told the sprint numbers, goal and time budget, so plans stay realistic.
+
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
 → `{ state, memory }`, where `memory.souvenir` becomes

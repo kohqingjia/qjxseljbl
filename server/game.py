@@ -182,6 +182,10 @@ def _public(state: dict) -> dict:
     from . import world
 
     out["world"] = world.world_now()
+    from . import sprint
+
+    out.pop("sprints", None)
+    out["sprint"] = sprint.summary(state)
     return world.decorate(out, state)
 
 
@@ -208,6 +212,7 @@ class ConfirmActivity(BaseModel):
     category: str = "other"
     questIds: list[str] = []
     questTitles: list[str] = []  # voice tool gives titles; matched loosely to active quests
+    actualMinutes: int | None = Field(default=None, ge=1, le=600)  # confirmed real duration; applied when exactly one quest is finished
     memoryTitle: str | None = Field(default=None, max_length=60)
     idempotencyKey: str | None = None
 
@@ -299,7 +304,10 @@ def confirm_activity(body: ConfirmActivity):
             loose = any(w and (w in title or title in w) for w in wanted)
             if q["id"] in body.questIds or loose:
                 q["status"] = "done"
+                q["completedAt"] = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds")
                 done.append(q)
+        if body.actualMinutes and len(done) == 1:
+            done[0]["actualMinutes"] = (done[0].get("actualMinutes") or 0) + body.actualMinutes
 
         xp = sum(q["rewardXp"] for q in done)
         memory = None
@@ -424,6 +432,27 @@ def vertex():
 
         _vertex = genai.Client(vertexai=True, project=GCP_PROJECT, location="global")
     return _vertex
+
+
+class _TextModels:
+    """Text generation: Vertex AI first (project credits, higher quota), API key as fallback."""
+
+    def generate_content(self, **kw):
+        from .main import client
+
+        try:
+            return vertex().models.generate_content(**kw)
+        except Exception as exc:
+            print(f"[gemini] vertex text call failed, trying API key: {str(exc)[:160]}")
+            return client().models.generate_content(**kw)
+
+
+class _TextClient:
+    models = _TextModels()
+
+
+def text_client():
+    return _TextClient()
 
 
 def _square_cutout(raw: bytes) -> bytes:
@@ -570,6 +599,12 @@ def _world_line() -> str:
     return world.world_line()
 
 
+def _sprint_line(state: dict) -> str:
+    from . import sprint
+
+    return sprint.sprint_line(state) + " When planning, keep the total realistic for the time left this week."
+
+
 def _profile_line(state: dict) -> str:
     p = state.get("profile") or {}
     if not p.get("onboarded"):
@@ -598,6 +633,7 @@ def system_instruction(state: dict) -> str:
         "",
         f"What you know right now: you are level {s['level']}. Today is {_today()}. {_world_line()}",
         _profile_line(state),
+        _sprint_line(state),
     ]
     if active:
         lines.append("Active quests today: " + "; ".join(f"{q['title']} ({q['effort']} points, about {q['minutes']} minutes)" for q in active) + ".")
@@ -656,7 +692,7 @@ def suggestion(player: str):
     last_error = None
     for model in TEXT_MODELS:
         try:
-            res = client().models.generate_content(
+            res = text_client().models.generate_content(
                 model=model,
                 contents=prompt,
                 config={"response_mime_type": "application/json", "response_schema": schema},
