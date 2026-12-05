@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import './quest-board.css';
+import QuestNavigator, { type QuestLocation } from './QuestNavigator';
 
 // Quest board: Available / In progress / Completed on the left, the selected quest and its rewards on the right.
 // Every mutation returns the full game state, which is handed straight back to the app.
@@ -9,7 +10,7 @@ type QuestRewards = { xp: number; attribute?: { key: string; name: string; point
 export type BoardQuest = {
   id: string; title: string; category: string; effort: number; minutes: number;
   priority?: string; status?: string; day?: string; rewardXp?: number;
-  note?: string; source?: string; rewards?: QuestRewards;
+  note?: string; source?: string; rewards?: QuestRewards; location?: QuestLocation | null;
 };
 type Board = { available?: BoardQuest[]; inProgress?: BoardQuest[]; completed?: BoardQuest[] };
 type BoardHolder = { board?: Board; quests?: BoardQuest[]; sprite: { name: string } };
@@ -105,6 +106,14 @@ export default function QuestBoard<S extends BoardHolder, R extends { state: S; 
     try { const r = await post<{ state: S }>('/api/quests/suggest', { player }); onState(r.state); setPicked(null); }
     catch (e) { setError(errText(e)); } finally { end(); }
   }
+  const placeTimer = useRef<number | undefined>(undefined);
+  function savePlace(questId: string, value: string) {
+    window.clearTimeout(placeTimer.current);
+    placeTimer.current = window.setTimeout(() => {
+      post<{ state: S }>('/api/quests/location', { player, questId, label: value.trim() || null })
+        .then(r => onState(r.state)).catch(e => setError(errText(e)));
+    }, 700);
+  }
   async function accept(q: BoardQuest) {
     if (!begin('accept')) return;
     try {
@@ -120,7 +129,7 @@ export default function QuestBoard<S extends BoardHolder, R extends { state: S; 
   async function finish(q: BoardQuest) {
     if (!begin('finish')) return;
     try {
-      const r = await post<R>('/api/activities/confirm', { player, summary: 'Finished: ' + q.title, category: q.category, questTitles: [q.title], questIds: [q.id], idempotencyKey: 'board:' + q.id });
+      const r = await post<R>('/api/activities/confirm', { player, summary: 'Finished: ' + q.title, category: q.category, questIds: [q.id], idempotencyKey: 'board:' + q.id });
       if (r.duplicate || !r.reward) { onState(r.state); setAsk(null); setError('That quest was already logged. No extra XP was awarded.'); }
       else onFinished(r);
     } catch (e) { setError(errText(e)); } finally { end(); }
@@ -242,6 +251,8 @@ export default function QuestBoard<S extends BoardHolder, R extends { state: S; 
                 {rewards?.attribute && <li className="qb-reward-main"><Icon name="attribute" size={24} /><b>+{rewards.attribute.points} {rewards.attribute.name}</b></li>}
                 {(rewards?.extras ?? []).map((x, i) => <li key={i} className="qb-reward-extra"><Icon name={x.kind === 'room' ? 'room' : 'memory'} /><span>{x.label}</span></li>)}
               </ul>
+
+              {tab !== 'completed' && <QuestNavigator key={quest.id} location={quest.location} onDestinationChange={v => savePlace(quest.id, v)} />}
             </div>
 
             <footer className="qb-foot">
