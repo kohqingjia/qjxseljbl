@@ -88,3 +88,63 @@ Existing contract: GET state/live-config/suggestion; POST quest/activity confirm
 Deploy a complete P0 early, then add P1 in working increments; do not risk the deployed core for an unfinished extra. Freeze feature changes in time for 3pm SGT deployment, test end-to-end on Cloud Run, record <=3-minute demo, confirm public repo/license and submit before 4pm. Optional features can appear in demo only if working.
 
 Reward meaningful real-life experiences, including rest and social time, without shame or compulsive streaks. Never treat a photo or voice as proof of completion: ask the player. Avoid storing bystander audio/photos without consent; no always-on recording. Private by default, opt-in sharing only. Do not use AI to judge a person's worth. The core differentiation is that real life grows a living world, while voluntarily logged data makes Gemini more useful.
+
+---
+
+## Design direction v2 — it is a game, not a web app (QJ, 13:20 — this overrides the "Screens" section above)
+
+QJ's brief: *"I want this to feel like a game. Straight into the world: show your room, not a web-app layout. No slop. Animate everything."*
+
+The current build works but reads as a dashboard: left sidebar nav, page header ("Good to see you, adventurer"), numbered section labels, cards in columns, a scrolling page with the room as one panel among several. Keep all the logic and API wiring; replace the layout.
+
+### 1. The room is the screen
+- The room fills the whole viewport (`100dvh`), no page scroll, no sidebar, no header, no footer, no cards around it. Opening the site drops you straight into Pip's room.
+- Pixel art is scaled by whole numbers with `image-rendering: pixelated`; letterbox with the wall colour rather than stretching.
+- Everything else is a **HUD drawn over the world**, like a game:
+  - top-left: level badge + XP bar
+  - top-right: small quest tracker (today's active quests, ticks off when done), collapsible
+  - bottom: an RPG **dialogue box** with Pip's portrait; Pip's words appear here with a typewriter effect driven by the `transcript` events, and the player's words appear as a smaller line above it
+  - bottom-centre: one big **Talk** button (the main action, like an interact button); mute and end are small buttons beside it only while a session is live
+  - a small gear for Reset demo. Nothing else is permanently on screen.
+
+### 2. The UI lives inside the world
+- **Desk / laptop** = quests. When Gemini calls `propose_quests`, Pip walks to the desk and a **quest scroll** unrolls over the room with the editable quests and an "Accept quests" button. Clicking the desk any time opens the quest board.
+- **Shelf** = memories. Souvenirs are objects sitting on the shelf in the room. A new memory **drops onto the shelf** and bounces; clicking an object opens its memory card. When the generated souvenir arrives (`POST /api/memories/{id}/souvenir`), the emoji object dissolves into the pixel-art image.
+- **Bed** = tomorrow. After a reward, Pip yawns/walks to the bed and the Gemini suggestion appears as a thought bubble there.
+- **Window** shows the real time of day (morning / afternoon / night palette).
+- Hotspots get a soft outline and a one-word label on hover/focus; all are keyboard reachable buttons.
+- Activity confirmation (`log_activity`) appears as a **polaroid/journal page** held up in the room, not a form modal. Same fields, same confirm call.
+
+### 3. Pip is alive
+- Pip **walks** between `sprite.spot` values (`bed`, `desk`, `shelf`, `room`) instead of teleporting; flip the sprite for direction.
+- States: idle (breathing, occasional blink/ear flick), listening (ears up, leans in, follows the mic `level`), speaking (mouth driven by the model `level`), thinking (while `connecting` or waiting on a tool), celebrating (jump + sparkles).
+- Mood from `sprite.mood` changes the idle pose slightly.
+
+### 4. Rewards feel like a game
+- XP is never just a number changing: XP orbs fly from the confirmed quest to the XP bar, the bar fills, the number ticks up.
+- Level up: brief full-screen flash, "LEVEL 2" banner, Pip jumps. Then it gets out of the way.
+- Completed quests get stamped, not greyed out.
+
+### 5. No-slop rules
+- Remove: sidebar, promo card ("Small days. Big little adventures."), numbered labels ("01 / YOUR WORLD"), footer taglines, status chips, uppercase letter-spaced micro-labels, the two-column card grid.
+- No gradients, glows, glass blur, drop-shadowed rounded cards, or emoji as icons in the HUD. Panels are flat with hard 2–3 px pixel borders, like game UI windows.
+- Two typefaces only: one pixel font for HUD/labels/numbers, one very readable font for dialogue and long text. Keep the sage / cream / wood palette, limited to about 8 colours plus one accent for XP.
+- Copy is in Pip's voice or plain game labels ("Accept quests", "Keep this memory"). No marketing lines, no explaining the AI.
+- No chat-transcript view. The dialogue box shows the current line only.
+
+### 6. Motion rules
+- Every animation has a job (show where something went, confirm an action, show state). If it has none, cut it.
+- Sprites use stepped frames (`steps()`); UI windows open in 120–200 ms; reward moments may take up to ~900 ms total. Nothing blocks input.
+- Animate `transform` and `opacity` only. Typing and editing fields never animate.
+- Everything is interruptible: starting to talk cancels a running celebration.
+- Respect `prefers-reduced-motion`: keep state changes, drop travel and particles.
+
+### 7. Scope and order (deploy freeze 3:00 pm, submit by 4:00 pm)
+Do not break the working flow; ship in small PRs from fresh branches off `main`, Claude merges and deploys each one.
+1. Full-viewport room + HUD (level/XP, quest tracker, dialogue box, Talk button). Remove the dashboard chrome. **This alone delivers most of the change.**
+2. Quest scroll and journal page replacing the two modals; Pip walking between spots.
+3. Reward sequence: XP orbs, level-up banner, souvenir dropping onto the shelf, generated souvenir swap-in.
+4. Hotspots (desk, shelf, bed), window time of day, idle life.
+Stop wherever 2:45 pm lands. A finished step 1–3 beats a half-done step 4.
+
+**Done means:** on a laptop at 1440×900 and on a phone, the first thing you see is the room, there is no page to scroll, the demo script (talk → accept quests → log activity → reward → tomorrow) can be done without leaving the room, and nothing on screen looks like a form or a dashboard.
