@@ -32,7 +32,7 @@
   }
   function begin(useMic) {
     if (session) session.stop();   // never leave an older session (and its mic) running
-    session = new LiveSession({ useMic, systemInstruction: "You are a friendly test assistant. Keep every reply to one short sentence." });
+    session = new LiveSession({ useMic, voiceName: new URLSearchParams(location.search).get("voice"), systemInstruction: "You are a friendly test assistant. Keep every reply to one short sentence." });
     const mine = session;
     session.addEventListener("state", (e) => {
       if (session !== mine) return;

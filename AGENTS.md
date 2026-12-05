@@ -7,8 +7,8 @@ agent in the repo. Update it when something changes.
 ## People
 | Person | Agents they run | Owns |
 |---|---|---|
-| QJ | Claude Code, Codex, Antigravity | _TODO_ |
-| _TODO (teammate name / GitHub handle)_ | _TODO_ | _TODO_ |
+| QJ | Claude Code, Codex | shell, voice, quests, backend, deploys |
+| Edsel (`edselllll`) | own agents | living world and memories (see ownership table) |
 
 The teammate's machine has **no access to QJ's local key file or gcloud login**. They need their own
 `GEMINI_API_KEY` in a local `.env` (gitignored), or project access granted by QJ.
@@ -44,11 +44,19 @@ The teammate's machine has **no access to QJ's local key file or gcloud login**.
 Split by **person first**, then by agent. One owner per folder/file. Do not edit files owned by
 someone else (human or agent) — leave a note in your handoff file instead.
 
-| Area | Person | Agent | Paths |
-|---|---|---|---|
-| Design + frontend UI (look, layout, components, copy, sprite animation) | QJ | Codex | `web/` |
-| Backend, all Gemini work (voice persona, tools, prompts, model calls), voice module, API contract, Dockerfile, deploys | QJ | Claude Code | `server/`, `voice/`, `Dockerfile`, `AGENTS.md` |
-| _TODO_ | Edsel | | |
+| Area | Person | Agent | Paths | Branch |
+|---|---|---|---|---|
+| App shell, quest editor, Live controls, activity confirmation, integration with the API | QJ | Codex | `web/src/app/`, `web/src/features/live/`, `web/src/features/quests/`, `web/src/shared/`, `web/` root config and entrypoint | `qj/frontend` |
+| Living world and memories: pixel-art room, animated sprite (idle/listening/talking/celebrating), furniture, collectible shelf, XP/level display, photo picker, memory detail | Edsel | Edsel's agents | `web/src/features/world/`, `web/src/features/memories/`, `web/public/daylings/` | `edsel/world` |
+| Backend, all Gemini work (voice persona, tools, prompts, model calls), voice module, API contract, Dockerfile, deploys | QJ | Claude Code | `server/`, `voice/`, `Dockerfile`, `AGENTS.md` | `main` |
+
+These paths are ratified (12:25). Edsel's world module receives props from the shell (sprite state from
+`/api/state` → `sprite`, `memories`, plus the `LiveSession` `state`/`level` events) and never calls Gemini or the API itself.
+
+**Pull requests:** open a PR into `main` when a slice works. Claude Code checks it (build passes, no secrets,
+stays inside the owner's paths), squash-merges and deploys straight away (QJ's standing instruction, 12:25).
+A PR whose `cd web && npm ci && npm run build` fails is not merged: the reason goes in `handoff/claude.md`.
+Keep `web/package-lock.json` committed; `npm ci` needs it.
 
 Antigravity is not being used (QJ, 11:45). Gemini does its work **inside the product** through API calls.
 
@@ -84,6 +92,7 @@ const cfg = await (await fetch(`/api/live-config?player=${id}`)).json();
 const s = new LiveSession({
   systemInstruction: cfg.systemInstruction,
   tools: cfg.tools,
+  voiceName: cfg.voiceName,
   onToolCall: async (name, args) => {          // show the preview card, then return this:
     return { status: "shown_to_player", note: "Waiting for the player to confirm on screen." };
   },
@@ -131,7 +140,7 @@ Pass `completed_quest_titles` from the tool call as `questTitles`. Sending the s
 
 **`GET /api/suggestion?player=ID`** → `{ suggestion, reason, model }` — Gemini's one adjustment for tomorrow (takes 1–3 s; load it after the reward animation).
 
-**`GET /api/live-config?player=ID`** → `{ systemInstruction, tools, spriteName }` — fetch fresh before each voice session (it contains current quests and memories).
+**`GET /api/live-config?player=ID`** → `{ systemInstruction, tools, voiceName, spriteName }` (pass `voiceName` to `LiveSession`) — fetch fresh before each voice session (it contains current quests and memories).
 
 **`POST /api/live-token`** → used internally by `LiveSession`. **`POST /api/reset?player=ID`** → fresh state (for the demo). **`GET /api/health`**.
 

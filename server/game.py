@@ -26,6 +26,7 @@ SOUVENIRS = {
     "study": "📘", "work": "💼", "fitness": "🏋️", "social": "🎈", "food": "🍜",
     "rest": "🛋️", "chores": "🧺", "creative": "🎨", "other": "⭐",
 }
+LIVE_VOICE = os.environ.get("LIVE_VOICE", "Puck")
 TEXT_MODELS = [m.strip() for m in os.environ.get("TEXT_MODELS", "gemini-4-hydrogen,gemini-3.8-flash").split(",")]
 
 
@@ -277,7 +278,7 @@ def live_config(player: str):
     """Everything the browser passes to LiveSession: persona, context and tool declarations."""
     with _lock:
         state = _get(player)
-        return {"systemInstruction": system_instruction(state), "tools": LIVE_TOOLS, "spriteName": state["sprite"]["name"]}
+        return {"systemInstruction": system_instruction(state), "tools": LIVE_TOOLS, "voiceName": LIVE_VOICE, "spriteName": state["sprite"]["name"]}
 
 
 # ---------- Gemini: tomorrow suggestion (text model, structured output) ----------
