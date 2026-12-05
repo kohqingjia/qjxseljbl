@@ -16,6 +16,38 @@
       },
       "avatarHeight": 132,
       "artVersion": 1
+    },
+    {
+      "id": "demo-hawker-centre",
+      "name": "Hawker Centre",
+      "description": "Kopitiam · meet over lunch",
+      "category": "food",
+      "mode": "demo",
+      "background": "/daylings/places/hawker-centre-background.svg",
+      "width": 720,
+      "height": 440,
+      "spawn": {
+        "x": 354,
+        "y": 376
+      },
+      "avatarHeight": 132,
+      "artVersion": 1
+    },
+    {
+      "id": "demo-marina-park",
+      "name": "Marina Park",
+      "description": "Waterfront · take a break",
+      "category": "park",
+      "mode": "demo",
+      "background": "/daylings/places/marina-park-background.svg",
+      "width": 720,
+      "height": 440,
+      "spawn": {
+        "x": 354,
+        "y": 376
+      },
+      "avatarHeight": 132,
+      "artVersion": 1
     }
   ]
 }
