@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import './public-place-travel.css';
-import { useWalk } from './useWalk';
+import { useWalk, tapFloor } from './useWalk';
 
 export type SharedPlace = {
   id: string;
@@ -51,8 +51,9 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
-  return <svg className="public-place-art" viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
+  return <svg className="public-place-art lw-walkable" onPointerDown={e=>tapFloor(e,walk,place.height*.68)} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
+    {walk.target&&<ellipse className="lw-walk-marker" cx={walk.target[0]} cy={walk.target[1]} rx="15" ry="6" fill="none" stroke="#536e50" strokeWidth="2"/>}
     <g transform={`translate(${walk.pos[0]} ${walk.pos[1]})${flip ? ' scale(-1 1)' : ''}`}>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
       <g className={`public-place-avatar public-place-mood-${mood}`}>
