@@ -426,6 +426,27 @@ def vertex():
     return _vertex
 
 
+def _square_cutout(raw: bytes) -> bytes:
+    """Remove the flat background, then centre the object on a transparent square so it fits any frame."""
+    import io
+
+    from PIL import Image
+
+    from .world import _cut_out
+
+    try:
+        obj = Image.open(io.BytesIO(_cut_out(raw))).convert("RGBA")
+        side = int(max(obj.size) * 1.12)
+        canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        canvas.alpha_composite(obj, ((side - obj.width) // 2, (side - obj.height) // 2))
+        out = io.BytesIO()
+        canvas.save(out, "PNG", optimize=True)
+        return out.getvalue()
+    except Exception as exc:
+        print(f"[souvenir] cut-out failed, keeping the original: {str(exc)[:160]}")
+        return raw
+
+
 @router.post("/memories/{memory_id}/souvenir")
 def make_souvenir(memory_id: str, body: SouvenirIn):
     """Turns a memory (and optionally the player's photo) into a pixel-art collectible. Takes ~5-15 s."""
@@ -453,7 +474,8 @@ def make_souvenir(memory_id: str, body: SouvenirIn):
         f"It commemorates this real moment: \"{title}\" - {note} "
         + ("Base the object on the main subject of the attached photo. " if body.photo else "")
         + "A single centred object, chunky readable pixels, warm sage, cream and wood palette, soft drop shadow, "
-        "plain flat cream background, no text, no letters, no people's faces, no border."
+        "The background MUST be one flat solid pure magenta colour (#FF00FF) with no gradient and no shadow on it, so it can be removed. "
+        "No text, no letters, no people's faces, no border, and do not use magenta or pink in the object itself."
     )))
     try:
         res = vertex().models.generate_content(
@@ -462,14 +484,15 @@ def make_souvenir(memory_id: str, body: SouvenirIn):
             config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
         )
         img = next(p.inline_data for p in res.candidates[0].content.parts if p.inline_data)
+        data, mime = _square_cutout(img.data), "image/png"
     except Exception as exc:
         return Response(json.dumps({"error": f"Could not make the souvenir: {str(exc)[:200]}"}), status_code=502, media_type="application/json")
 
     with _lock:
-        _images[memory_id] = (img.data, img.mime_type or "image/png")
-        if db() is not None and len(img.data) < 900_000:
+        _images[memory_id] = (data, mime)
+        if db() is not None and len(data) < 900_000:
             try:
-                db().collection("souvenirs").document(memory_id).set({"data": img.data, "mime": img.mime_type or "image/png", "player": body.player})
+                db().collection("souvenirs").document(memory_id).set({"data": data, "mime": mime, "player": body.player})
             except Exception as exc:
                 print(f"[storage] souvenir save failed: {str(exc)[:200]}")
         memory["souvenir"] = {
