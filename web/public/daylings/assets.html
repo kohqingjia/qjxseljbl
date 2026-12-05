@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e5e8d5">
+<title>Daylings — Assets</title>
+<link rel="stylesheet" href="./asset-gallery.css">
+<script type="module" src="./asset-gallery.js"></script>
+</head>
+<body>
+<header><div class="header-inner"><div><strong>daylings / assets</strong><small>Art &amp; audio workbench</small></div><a class="button" href="/">← Back to room</a></div></header>
+<main>
+  <h1>Asset library</h1>
+  <p class="intro">Inspect the art and media in this build, preview Pip's animations and browse your personal souvenirs.</p>
+  <section class="panel workbench" aria-labelledby="sprite-heading">
+    <div class="sprite-stage"><div class="sprite-frame" id="active-frame" role="img" aria-label="Pip idle"></div></div>
+    <div class="workbench-controls"><h2 id="sprite-heading">Pip's animation workbench</h2><p class="muted">Original sprite atlas · 8 frames · 112 × 112 px each</p>
+      <div class="controls"><label for="animation">Animation</label><select id="animation"><option value="idle">Idle / blink</option><option value="walk">Walk cycle</option><option value="talk">Speaking</option><option value="listen">Listening</option><option value="celebrate">Celebration</option><option value="sleep">Sleep</option></select><button class="button" id="play" type="button" aria-pressed="false">Play</button><a class="button" href="./pip-frames.svg" target="_blank" rel="noopener">Open atlas ↗</a></div>
+      <p class="muted" id="frame-caption">Frame 0 — Idle</p><div id="frames" class="frames" aria-label="Sprite frames"></div>
+    </div>
+  </section>
+  <section aria-labelledby="library-heading"><div class="library-heading"><h2 id="library-heading">Browse assets</h2><button class="button" id="refresh" type="button">Refresh</button></div>
+    <div class="toolbar"><div class="tabs" id="tabs" aria-label="Filter assets"><button class="tab" data-filter="all" aria-pressed="true">All</button><button class="tab" data-filter="characters" aria-pressed="false">Sprites</button><button class="tab" data-filter="rooms" aria-pressed="false">Rooms</button><button class="tab" data-filter="furniture" aria-pressed="false">Furniture</button><button class="tab" data-filter="memories" aria-pressed="false">Souvenirs</button><button class="tab" data-filter="media" aria-pressed="false">Other media</button></div><input type="search" id="search" placeholder="Find an asset…" aria-label="Search assets"></div>
+    <p id="status" class="muted" role="status">Loading asset catalog…</p><div id="assets" class="asset-grid"></div>
+  </section>
+  <p class="footnote">File assets are listed from the current frontend build. The room reference and furniture crop views show the original room art, not necessarily the latest in-game layout. Personal souvenirs are loaded only for the player ID stored in this browser. Inline vector drawings, embedded data URLs and server-only assets are not automatically indexed. New media files in <code>web/public/</code> or emitted by the build appear after refresh or redeployment.</p>
+</main>
+</body>
+</html>
