@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
+import QuestBoard from './QuestBoard';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
 type Priority = 'high'|'medium'|'low';
@@ -91,6 +92,7 @@ export default function App(){
  const [menuOpen,setMenuOpen]=useState(false);
  const [confirmReset,setConfirmReset]=useState(false);
  const [trackerOpen,setTrackerOpen]=useState(true);
+ const [boardOpen,setBoardOpen]=useState(false);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
  const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
@@ -101,7 +103,7 @@ export default function App(){
  const running=connected||voiceState==='connecting';
  const {sprite,quests,memories}=state;
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
- const daily=quests.filter(q=>q.day===today||q.status==='active');
+ const daily=quests.filter(q=>(q.status as string)!=='forfeited'&&(q.day===today||q.status==='active'));
  const displayQuests=daily;
  const completed=displayQuests.filter(q=>q.status==='done').length;
  const mood:SpriteMood=celebrating?'celebrating':voiceState==='speaking'?'talking':voiceState==='listening'?'listening':'idle';
@@ -165,11 +167,12 @@ export default function App(){
        const result=await api<{state:GameState;reward:Reward|null;duplicate:boolean}>('/api/activities/confirm',{player,summary:a.summary.trim(),category:a.category,questTitles,questIds:a.questIds,memoryTitle:a.memoryTitle.trim()||undefined});
        applyState(result.state);setPreview(null);
        if(result.duplicate){setMessage('That moment is already logged. No extra XP was awarded.');session.current?.sendText('[The activity was already logged. No additional reward.]');}
-       else if(result.reward){const r=result.reward;setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
+       else if(result.reward)playReward(result.reward);
      }
      void refreshConfig();
    }catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}
  }
+ function playReward(r:Reward){setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
  async function tomorrow(){const n=++suggestionSeq.current;setSuggestion(null);setSuggesting(true);try{const s=await api<Suggestion>('/api/suggestion'+query);if(n===suggestionSeq.current)setSuggestion(s);}catch(e){if(n===suggestionSeq.current)setError(errText(e));}finally{if(n===suggestionSeq.current)setSuggesting(false);}}
  async function makeSouvenir(id:string){const w=worldSeq.current;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
  async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
@@ -215,6 +218,7 @@ export default function App(){
       <span className="q-title" title={q.title+' · '+q.category+' · '+duration(q.minutes)+' · '+q.priority}>{q.title}</span>
       {q.status==='done'?<span className="stamp">DONE</span>:<span className="q-xp">+{q.rewardXp}</span>}</li>)}</ul>
       :<p className="tracker-empty">No quests yet. Tell {sprite.name} your plans.</p>}
+     <button className="tracker-plan" disabled={!loaded} onClick={()=>setBoardOpen(true)}>Open quest board</button>
      <button className="tracker-plan" disabled={!loaded||!voiceConfig} onClick={()=>running?session.current?.sendText('Help me plan today.'):startVoice()}>Plan with {sprite.name}</button></>}
    </section>
   </div>
@@ -239,7 +243,7 @@ export default function App(){
   </div>
 
   <nav className="dock" aria-label="Game controls">
-   <button className="dock-btn" aria-pressed={trackerOpen} onClick={()=>setTrackerOpen(o=>!o)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
+   <button className="dock-btn" aria-expanded={boardOpen} disabled={!loaded} onClick={()=>setBoardOpen(true)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
    <button className="dock-btn" disabled={!memories.length} onClick={()=>setOpenMemory(memories[memories.length-1].id)}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
    {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
    {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span></button>
@@ -262,6 +266,7 @@ export default function App(){
    </div>
   </nav>
 
+  {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
 
   {memoryCard&&<div className="overlay" onClick={()=>setOpenMemory(null)}><section className="panel memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-heading" onClick={e=>e.stopPropagation()}>
    <button className="icon-btn close" autoFocus aria-label="Close" onClick={()=>setOpenMemory(null)}><Pixel d={CROSS}/></button>
