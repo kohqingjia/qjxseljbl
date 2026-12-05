@@ -245,3 +245,18 @@ Two-pane RPG quest window in our cosy palette (cream paper, wood frame, sage tab
 
 ### Order to build
 1) Quest board, 2) sign-up with avatar, 3) window/clock, 4) character sheet (stats/achievements), 5) home themes, 6) portals. Small PRs; each is merged and deployed as it arrives.
+
+---
+
+## Quest Board v2 — RPG quest navigator and rewards (QJ)
+
+Use QJ's MapleStory reference as interaction inspiration, not copied artwork. The existing two-pane quest board brief above still applies; this section adds the following requirements.
+
+- **Quest browser:** Available / In Progress / Completed tabs with counts; search by title/category/location; group quests by life category; selected quest persists while browsing. Desktop uses list on left and selected detail on right. Phone portrait uses a full-height list and detail step with Back. Keep the compact HUD tracker, but the Quests dock and tracker link open the full board. Voice proposals remain editable until confirmation, then appear under In Progress.
+- **Quest detail:** game-style framed portrait/quest giver, title, objective/summary, category, estimated duration, story points, priority and status. Show rewards prominently before accepting: exact server-returned XP, attribute points, and extras (possible portal or memory) with appropriate wording; do not imply conditional extras are guaranteed or invent coins. Completed quest rewards remain read-only.
+- **Quest Navigator:** an optional confirmed real-world destination, separate from virtual portal travel. If a quest requires a place, let the player enter or correct its name/address (and later use verified Places ID). Navigate opens `https://www.google.com/maps/dir/?api=1&destination=<URL-encoded destination>` via a direct click, which opens Maps on supported phones or a browser otherwise. Leave origin unspecified so Maps can use its own permission/location flow. No background location monitoring, no invented addresses, no automatic completion/XP for reaching a place. For an unknown destination, ask the player to add it; no route for location-free tasks.
+- **P1 initial integration:** existing board/quest rewards contract supports all tabs, search, rewards and actions now. For navigation, use optional user-entered destination kept in the open quest board session until Claude publishes a persistent location contract. Label it clearly; do not fabricate an API or derive a specific venue from a generic quest. Accept/finish/forfeit via real backend; finishing always goes through existing activity confirmation and reward flow.
+- **Backend request (Claude):** optional validated `quest.location` metadata on suggested and voice-confirmed quests (proposed `{ label, address?, placeId? }`), player correction/clear endpoint or agreed existing mutation, preserve across acceptance even though quest ID changes, and expose in board/state. If Gemini suggests a location, ask for confirmation or ground in an actual Places result; never invent a place. Real map lookup/recommendation and routing estimates are subsequent enhancements, not required for basic Maps handoff.
+- **Acceptance test:** suggest quests → select available quest → see actual rewards → accept → in-progress quest → enter/confirm destination → open Maps directions → return to game → explicitly finish quest → server XP/stats change and completed tab shows the quest. Forfeit without penalty, empty/failed suggestions gracefully handled, keyboard/mobile usable.
+
+Reference for Maps handoff: https://developers.google.com/maps/documentation/urls/get-started
