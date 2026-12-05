@@ -30,8 +30,8 @@ type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number;
 const NPC_PLACE = 'demo-google-singapore';
 const isNpc = (id?: string | null) => !!id && id.startsWith('npc-');
 const NPCS: Visitor[] = [
-  { id: 'npc-qj', name: 'QJ', x: 572, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/kohqingjia' },
-  { id: 'npc-edsel', name: 'Edsel', x: 640, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/edseltan' },
+  { id: 'npc-qj', name: 'QJ', avatarUrl: '/daylings/npcs/qj.png', x: 572, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/kohqingjia' },
+  { id: 'npc-edsel', name: 'Edsel', avatarUrl: '/daylings/npcs/edsel.png', x: 640, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/edseltan' },
 ];
 const EMOTES: {kind:Emote;label:string}[] = [{kind:'wave',label:'Wave'},{kind:'cheer',label:'Cheer'},{kind:'coffee',label:'Coffee'}];
 function EmoteIcon({kind}:{kind:Emote}){
