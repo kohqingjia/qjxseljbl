@@ -140,7 +140,7 @@ def _stats(state: dict) -> dict:
     for key, (_, cats) in ATTRIBUTES.items():
         points[key] += sum(q["effort"] for q in done if q["category"] in cats)
         points[key] += 2 * sum(1 for m in memories if m["category"] in cats)
-    attributes = [{"key": k, "name": ATTRIBUTES[k][0], "points": points[k], "level": 1 + points[k] // 5} for k in ATTRIBUTES]
+    attributes = [{"key": k, "name": ATTRIBUTES[k][0], "points": points[k], "level": (1 + (points[k] + 4) // 5) if points[k] else 1} for k in ATTRIBUTES]
     top = max(attributes, key=lambda a: a["points"])
     days = sorted({t["at"] for t in activities})
     generated = sum(1 for m in memories if m["souvenir"].get("kind") == "generated")
@@ -364,13 +364,15 @@ ROOM_TEMPLATES = {
 }
 
 
+def _attribute_level(state: dict, category: str) -> int:
+    key = next((k for k, (_, cats) in ATTRIBUTES.items() if category in cats), None)
+    return next((a["level"] for a in _stats(state)["attributes"] if a["key"] == key), 1) if key else 1
+
+
 def _starter_room(state: dict) -> None:
-    """Every player starts with one portal already open (the Fitness Studio), so travel is there from level 1."""
-    if state.get("starterRoom") or any(r["template"] == "gym" for r in state["rooms"]):
-        return
-    t = ROOM_TEMPLATES["gym"]
-    state["rooms"].append({"id": "gym", "template": "gym", "name": t["name"], "categories": t["categories"], "createdAt": _today(), "starter": True})
-    state["starterRoom"] = True
+    """Rooms are earned: the Fitness Studio that used to be given at the start is taken back until Fitness reaches level 2."""
+    if any(r.get("starter") for r in state["rooms"]) and _attribute_level(state, "fitness") < 2:
+        state["rooms"] = [r for r in state["rooms"] if not r.get("starter")]
 
 
 def _template_for(category: str) -> str | None:
@@ -380,6 +382,8 @@ def _template_for(category: str) -> str | None:
 def _room_offer(state: dict, category: str) -> dict | None:
     """Offer a room only after a confirmed activity, once, and never one the player already has or dismissed."""
     template = _template_for(category)
+    if template and _attribute_level(state, category) < 2:
+        return None  # a room opens when its stat reaches level 2
     if not template or template in state["dismissedRooms"] or any(r["template"] == template for r in state["rooms"]):
         return None
     t = ROOM_TEMPLATES[template]

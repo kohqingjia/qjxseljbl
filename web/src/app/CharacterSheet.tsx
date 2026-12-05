@@ -182,7 +182,7 @@ export default function CharacterSheet({ state, initialTab = 'character', onClos
             {attributes.length ? <ul className="cs-attrs">
               {attributes.map(a => {
                 const points = Math.max(0, Math.floor(num(a.points)));
-                const filled = points % 5;
+                const filled = points ? (points + 4) % 5 : 0;
                 return <li key={a.key} className="cs-attr">
                   <span className="cs-attr-icon"><Icon name={a.key} size={24} /></span>
                   <span className="cs-attr-name">{a.name}</span>
