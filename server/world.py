@@ -9,6 +9,7 @@ import datetime
 import io
 import json
 import time
+import threading
 import urllib.request
 import uuid
 from typing import Literal
@@ -493,49 +494,78 @@ def analyze_photo(body: PhotoIn):
     return Response(json.dumps({"error": f"Could not read the photo: {str(last)[:160]}"}), status_code=502, media_type="application/json")
 
 
-# ---------- presence: see other players walking around a SHARED place (never in private homes or rooms) ----------
+# ---------- presence: opt-in shared demo scenes and fixed pixel emotes ----------
 
 _presence: dict[str, dict[str, dict]] = {}
+_presence_lock = threading.RLock()
 PRESENCE_TTL = 5.0
-
-
+EMOTE_TTL = 2.8
 _visitor_ids: dict[str, str] = {}
+PlaceId = Literal["demo-google-singapore", "demo-hawker-centre", "demo-marina-park"]
+Emote = Literal["wave", "cheer", "coffee"]
+
+
+def _prune_presence(now: float):
+    for place, visitors in list(_presence.items()):
+        for player, visitor in list(visitors.items()):
+            if now - visitor["at"] > PRESENCE_TTL:
+                _visitor_ids.pop(visitor["id"], None)
+                del visitors[player]
+        if not visitors:
+            del _presence[place]
 
 
 @router.get("/visitor/{pid}/avatar")
 def visitor_avatar(pid: str):
-    player = _visitor_ids.get(pid)
+    with _presence_lock:
+        _prune_presence(time.monotonic())
+        player = _visitor_ids.get(pid)
     if not player:
-        raise HTTPException(404, "no avatar")
-    return avatar_image(player)
+        raise HTTPException(404, "no active visitor avatar")
+    response = avatar_image(player)
+    response.headers["Cache-Control"] = "private, max-age=3"
+    return response
 
 
 class PresenceIn(BaseModel):
-    player: str
-    place: str = Field(max_length=60)
-    x: float = Field(ge=0, le=2000)
-    y: float = Field(ge=0, le=2000)
+    player: str = Field(min_length=1, max_length=64)
+    place: PlaceId
+    x: float = Field(ge=0, le=720)
+    y: float = Field(ge=0, le=440)
     dir: int = 1
     moving: bool = False
+    emote: Emote | None = None
+    emoteNonce: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/presence")
 def presence(body: PresenceIn):
-    """Heartbeat while standing in a shared place: stores this player's position for a few seconds and returns the others there.
-    Only first name, avatar and position are shared, only inside shared places, and only while the page is open."""
-    now = time.time()
-    here = _presence.setdefault(body.place, {})
-    mine = here.get(body.player)
-    if mine is None:
-        with _lock:
-            profile = _get(body.player).get("profile") or {}
-        pid = uuid.uuid5(uuid.NAMESPACE_URL, body.player).hex[:10]
-        _visitor_ids[pid] = body.player
-        # Other players only ever get this opaque id: the avatar is served through it, never by player id.
-        mine = {"id": pid, "name": (profile.get("name") or "Traveller")[:20], "avatarUrl": f"/api/visitor/{pid}/avatar" if profile.get("avatarUrl") else None}
-        here[body.player] = mine
-    mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1, moving=body.moving, at=now)
-    for key in [k for k, v in here.items() if now - v["at"] > PRESENCE_TTL]:
-        del here[key]
-    others = [{k: v[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")} for k, v in here.items() if k != body.player]
-    return {"others": others[:24]}
+    """Temporary, opt-in demo presence. Fixed emotes expire and never award XP."""
+    now = time.monotonic()
+    with _presence_lock:
+        _prune_presence(now)
+        here = _presence.setdefault(body.place, {})
+        mine = here.get(body.player)
+        if mine is None:
+            with _lock:
+                profile = _get(body.player).get("profile") or {}
+            pid = uuid.uuid4().hex
+            _visitor_ids[pid] = body.player
+            mine = {"id": pid, "name": (profile.get("name") or "Traveller")[:20],
+                    "avatarUrl": f"/api/visitor/{pid}/avatar" if profile.get("avatarUrl") else None}
+            here[body.player] = mine
+        mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1,
+                    moving=body.moving, at=now)
+        if body.emote and body.emoteNonce and mine.get("emoteNonce") != body.emoteNonce:
+            # Deduplicate repeated heartbeat packets. Limit rapid emote changes.
+            if now >= mine.get("emoteNext", 0):
+                mine.update(emote=body.emote, emoteNonce=body.emoteNonce, emoteUntil=now + EMOTE_TTL,
+                            emoteNext=now + 0.8)
+        others = []
+        for player, visitor in here.items():
+            if player == body.player:
+                continue
+            public = {k: visitor[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")}
+            public["emote"] = visitor.get("emote") if now < visitor.get("emoteUntil", 0) else None
+            others.append(public)
+        return {"others": others[:24]}
