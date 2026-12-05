@@ -1,0 +1,160 @@
+/* Character sheet: the same wood-framed window as the quest board, holding a paper character page, a badge case and a journal. */
+button.level-badge{padding:0;font-family:var(--hud);flex:none}
+button.level-badge:hover{background:#4d6f53}
+button.level-badge:active{transform:translateY(2px)}
+
+.cs-overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:rgba(58,46,34,.5);animation:cs-dim .12s steps(2,end) both}
+.cs-window{position:relative;display:flex;flex-direction:column;width:min(100%,860px);height:min(640px,calc(100dvh - 28px));background:var(--wood);border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink);padding:0 8px 8px;animation:cs-open .16s steps(4,end) both}
+@keyframes cs-dim{from{opacity:0}to{opacity:1}}
+@keyframes cs-open{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.cs-window h2,.cs-window h3{margin:0}
+.cs-window ul,.cs-window ol,.cs-window dl,.cs-window dd{margin:0;padding:0;list-style:none}
+.cs-window,.cs-toast{--cs-flat-bg:#e6dcc0}
+.cs-icon{flex:none;display:block}
+
+.cs-titlebar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:48px;padding-left:6px;color:var(--cream)}
+.cs-titlebar h2{font-family:var(--hud);font-size:18px;line-height:1}
+.cs-close{flex:none;width:44px;height:44px;margin-right:-6px;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--cream)}
+.cs-close .cs-icon{width:32px;height:32px;padding:6px;background:var(--cream);color:var(--ink);border:2px solid var(--ink)}
+.cs-close:hover .cs-icon{background:var(--wood-light)}
+.cs-window button:focus-visible,.cs-body:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.cs-titlebar button:focus-visible{outline-color:var(--cream)}
+
+.cs-tabs{flex:none;display:flex;gap:4px;align-items:flex-end;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.cs-tabs::-webkit-scrollbar{display:none}
+.cs-tab{flex:1 0 auto;min-width:96px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;background:var(--sage);border:3px solid var(--ink);border-bottom:0;font-family:var(--hud);font-size:13px;font-weight:700;white-space:nowrap}
+.cs-tab:hover:not([aria-selected=true]){background:#a3c595}
+.cs-tab[aria-selected=true]{min-height:50px;background:var(--paper);position:relative;z-index:1;margin-bottom:-3px;padding-bottom:9px}
+.cs-count{flex:none;padding:1px 5px;background:var(--sage-dark);color:var(--cream);font-size:12px;line-height:1.4}
+.cs-tab[aria-selected=true] .cs-count{background:var(--ink)}
+
+.cs-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--paper);border:3px solid var(--ink);padding:16px 18px}
+.cs-body h3{margin:18px 0 8px;font-family:var(--hud);font-size:13px}
+.cs-empty{font-size:14px;line-height:1.5;color:#6b5a48;max-width:52ch}
+.cs-empty-page{padding:12px 0}
+
+/* Character */
+.cs-character{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.cs-id{display:grid;gap:10px}
+.cs-avatar{height:236px;display:grid;place-items:end center;background:var(--wall);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink),inset 0 -34px 0 var(--wood-light),inset 0 -37px 0 var(--ink);overflow:hidden}
+.cs-avatar img{display:block;width:120px;height:120px;margin-bottom:22px;object-fit:contain;image-rendering:pixelated;animation:cs-bob 2.4s steps(2,end) infinite}
+.cs-avatar-drawn img{width:auto;height:204px;max-width:92%;margin-bottom:10px}
+@keyframes cs-bob{50%{transform:translateY(-3px)}}
+.cs-nameplate{display:grid;gap:2px;padding:8px 10px;background:var(--cream);border:3px solid var(--ink);text-align:center}
+.cs-nameplate b{font-family:var(--hud);font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.cs-nameplate span{font-family:var(--hud);font-size:12px;font-weight:700;color:var(--sage-dark)}
+
+.cs-sheet{min-width:0}
+.cs-level{display:flex;align-items:center;gap:12px;padding:10px;background:var(--cream);border:3px solid var(--ink)}
+.cs-level-badge{flex:none;width:52px;height:52px;display:grid;place-content:center;justify-items:center;background:var(--sage-dark);color:var(--cream);border:3px solid var(--ink);font-family:var(--hud);line-height:1}
+.cs-level-badge small{font-size:10px}
+.cs-level-badge b{font-size:22px}
+.cs-level-text{flex:1;min-width:0}
+.cs-level-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--hud);font-size:14px}
+.cs-level-row span{font-size:12px;font-variant-numeric:tabular-nums}
+.cs-xp-bar{height:14px;margin-top:6px;background:#fff;border:2px solid var(--ink);overflow:hidden}
+.cs-xp-bar span{display:block;height:100%;background:var(--xp)}
+.cs-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px!important}
+.cs-facts>div{min-width:0;padding:6px 8px;background:var(--cream);border:2px solid var(--ink)}
+.cs-facts dt{font-family:var(--hud);font-size:11px;color:#6b5a48}
+.cs-facts dd{font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+
+.cs-attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cs-attr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:'icon name level' 'icon segs points';column-gap:10px;row-gap:4px;align-items:center;padding:8px;background:var(--cream);border:2px solid var(--ink)}
+.cs-attr-icon{grid-area:icon;width:36px;height:36px;display:grid;place-items:center;background:#fff;border:2px solid var(--ink)}
+.cs-attr-name{grid-area:name;font-family:var(--hud);font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-attr-level{grid-area:level;padding:0 6px;background:var(--sage-dark);color:var(--cream);font-family:var(--hud);font-size:12px;font-weight:700}
+.cs-segs{grid-area:segs;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:12px}
+.cs-segs i{background:#fff;border:2px solid var(--ink)}
+.cs-segs i.on{background:var(--sage)}
+.cs-attr-points{grid-area:points;font-family:var(--hud);font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+
+.cs-totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--cream);border:3px solid var(--ink)}
+.cs-totals li{display:grid;gap:2px;padding:8px 4px;text-align:center;border-left:2px solid #e2d3ac}
+.cs-totals li:first-child{border-left:0}
+.cs-totals b{font-family:var(--hud);font-size:18px;line-height:1;font-variant-numeric:tabular-nums}
+.cs-totals span{font-family:var(--hud);font-size:11px;line-height:1.2;color:#6b5a48}
+
+/* Achievements */
+.cs-ach-detail{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;gap:14px;margin:-16px -18px 14px;padding:12px 18px;background:var(--cream);border-bottom:3px solid var(--ink)}
+.cs-ach-big{flex:none;width:64px;height:64px;display:grid;place-items:center;background:var(--xp);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.cs-ach-detail.locked .cs-ach-big{background:#e6dcc0;color:#a89a7c}
+.cs-ach-text{min-width:0}
+.cs-ach-state{font-family:var(--hud);font-size:12px;font-weight:700;color:var(--sage-dark)}
+.cs-ach-detail.locked .cs-ach-state{color:#6b5a48}
+.cs-ach-text h3{margin:0;font-size:18px;line-height:1.2}
+.cs-ach-text p:last-child{font-size:14px;line-height:1.4}
+.cs-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.cs-badge{width:100%;height:100%;min-height:132px;display:grid;justify-items:center;align-content:start;gap:6px;padding:10px 8px;background:var(--cream);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);text-align:center}
+.cs-badge:hover{background:#fff7de}
+.cs-badge[aria-pressed=true]{background:#fff;box-shadow:0 3px 0 var(--ink),inset 0 0 0 3px var(--sage)}
+.cs-badge-art{width:52px;height:52px;display:grid;place-items:center;background:var(--xp);border:3px solid var(--ink)}
+.cs-badge.locked{background:var(--paper)}
+.cs-badge.locked .cs-badge-art{background:#e6dcc0;color:#a89a7c;border-color:#8c7d66}
+.cs-badge.locked .cs-badge-name{color:#6b5a48}
+.cs-badge-name{font-family:var(--hud);font-size:13px;font-weight:700;line-height:1.2}
+.cs-badge-done{font-family:var(--hud);font-size:11px;font-weight:700;color:var(--sage-dark)}
+.cs-badge-progress{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:0 4px}
+.cs-badge-bar{height:6px;background:#fff;border:1px solid var(--ink);overflow:hidden}
+.cs-badge-bar span{display:block;height:100%;background:var(--sage-dark)}
+.cs-badge-num{font-family:var(--hud);font-size:11px;font-variant-numeric:tabular-nums}
+
+/* Journal: ruled pages */
+.cs-journal>h3:first-child{margin-top:0}
+.cs-memories{display:grid;gap:8px}
+.cs-memory{display:flex;gap:12px;align-items:flex-start;padding:10px;background:#fffaf0;border:2px solid var(--ink);border-left:10px solid var(--wood)}
+.cs-memory-art{flex:none;width:60px;height:60px;display:grid;place-items:center;background:#fff;border:2px solid var(--ink)}
+.cs-memory-art img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.cs-memory-emoji{font-size:32px;line-height:1}
+.cs-memory-text{min-width:0}
+.cs-memory-text b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.cs-memory-meta{font-family:var(--hud);font-size:11px;color:#6b5a48}
+.cs-memory-note{margin-top:4px!important;font-size:14px;line-height:1.45;overflow-wrap:anywhere;max-width:62ch}
+.cs-timeline{background:var(--cream);border:2px solid var(--ink)}
+.cs-timeline li{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 10px;border-top:2px solid #e2d3ac}
+.cs-timeline li:first-child{border-top:0}
+.cs-time-date{font-family:var(--hud);font-size:11px;color:#6b5a48}
+.cs-time-text{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.cs-time-xp{padding:0 6px;background:var(--xp);border:2px solid var(--ink);font-family:var(--hud);font-size:12px;font-weight:700;white-space:nowrap}
+
+/* Achievement toast: the collectible toast, with a badge instead of a souvenir */
+.cs-toast{animation:cs-toast .2s steps(4,end) both}
+.cs-toast-art{background:var(--xp)}
+@keyframes cs-toast{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Phones: a full-height sheet */
+@media(max-width:640px){
+  .cs-overlay{padding:0;place-items:stretch}
+  .cs-window{width:100%;height:100dvh;border:0;box-shadow:none;padding:env(safe-area-inset-top) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+  .cs-tab{min-width:88px;font-size:12px;padding:5px 6px;gap:5px}
+  .cs-body{padding:12px}
+  .cs-character{grid-template-columns:minmax(0,1fr);gap:12px}
+  .cs-id{grid-template-columns:112px minmax(0,1fr);align-items:stretch}
+  .cs-avatar{height:136px;box-shadow:0 3px 0 var(--ink),inset 0 -22px 0 var(--wood-light),inset 0 -25px 0 var(--ink)}
+  .cs-avatar img{width:80px;height:80px;margin-bottom:14px}
+  .cs-avatar-drawn img{width:auto;height:118px;margin-bottom:6px}
+  .cs-nameplate{align-content:center;text-align:left;padding:10px 12px}
+  .cs-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .cs-facts>div:last-child{grid-column:1/-1}
+  .cs-attrs{grid-template-columns:minmax(0,1fr)}
+  .cs-totals{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cs-totals li:nth-child(4){border-left:0}
+  .cs-totals li:nth-child(n+4){border-top:2px solid #e2d3ac}
+  .cs-ach-detail{top:-12px;margin:-12px -12px 12px;padding:10px 12px}
+  .cs-ach-big{width:56px;height:56px}
+  .cs-badges{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .cs-badge{min-height:124px;padding:8px 4px}
+  .cs-badge-name{font-size:12px}
+  .cs-memory-art{width:52px;height:52px}
+  .cs-timeline li{grid-template-columns:minmax(0,1fr) auto}
+  .cs-time-date{grid-column:1/-1}
+}
+@media(hover:none){
+  .cs-badge:hover{background:var(--cream)}
+  .cs-badge.locked:hover{background:var(--paper)}
+  .cs-badge[aria-pressed=true]:hover{background:#fff}
+  button.level-badge:hover{background:var(--sage-dark)}
+}
+@media(prefers-reduced-motion:reduce){
+  .cs-overlay,.cs-window,.cs-avatar img,.cs-toast{animation:none}
+}
