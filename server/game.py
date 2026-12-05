@@ -38,6 +38,50 @@ _vertex = None
 TEXT_MODELS = [m.strip() for m in os.environ.get("TEXT_MODELS", "gemini-4-hydrogen,gemini-3.8-flash").split(",")]
 
 
+# ---------- durable storage: Firestore, with in-memory fallback if it is unreachable ----------
+_db = None
+_db_failed = False
+
+
+def db():
+    global _db, _db_failed
+    if _db is None and not _db_failed:
+        try:
+            from google.cloud import firestore
+
+            _db = firestore.Client(project=GCP_PROJECT)
+        except Exception as exc:
+            _db_failed = True
+            print(f"[storage] Firestore unavailable, using memory only: {exc}")
+    return _db
+
+
+def _save(state: dict) -> None:
+    d = db()
+    if d is None:
+        return
+    try:
+        d.collection("players").document(state["playerId"]).set(state)
+    except Exception as exc:
+        print(f"[storage] save failed: {str(exc)[:200]}")
+
+
+def _load(player_id: str) -> dict | None:
+    d = db()
+    if d is None:
+        return None
+    try:
+        snap = d.collection("players").document(player_id).get(timeout=8)
+        return snap.to_dict() if snap.exists else None
+    except Exception as exc:
+        print(f"[storage] load failed: {str(exc)[:200]}")
+        return None
+
+
+def storage_status() -> str:
+    return "firestore" if db() is not None else "memory"
+
+
 def xp_for_level(level: int) -> int:
     """XP needed to go from `level` to `level + 1`."""
     return 60 + 40 * (level - 1)
@@ -54,6 +98,8 @@ def _new_player(player_id: str) -> dict:
         "quests": [],
         "memories": [],
         "timeline": [],
+        "rooms": [],
+        "dismissedRooms": [],
         "seenKeys": [],
     }
 
@@ -61,13 +107,18 @@ def _new_player(player_id: str) -> dict:
 def _get(player_id: str) -> dict:
     if not player_id or len(player_id) > 64:
         raise HTTPException(400, "player is required (max 64 chars)")
+    if "/" in player_id:
+        raise HTTPException(400, "player must not contain '/'")
     if player_id not in _players:
-        _players[player_id] = _new_player(player_id)
+        stored = _load(player_id)
+        _players[player_id] = stored or _new_player(player_id)
+        _players[player_id].setdefault("rooms", [])
+        _players[player_id].setdefault("dismissedRooms", [])
     return _players[player_id]
 
 
 def _public(state: dict) -> dict:
-    return {k: v for k, v in state.items() if k != "seenKeys"}
+    return {k: v for k, v in state.items() if k not in ("seenKeys", "dismissedRooms")}
 
 
 def _norm(text: str) -> str:
@@ -132,6 +183,7 @@ def reset(player: str, seed: str | None = None):
         _players[player] = _new_player(player)
         if seed == "demo":
             _seed_demo(_players[player])
+        _save(_players[player])
         return _public(_players[player])
 
 
@@ -161,6 +213,7 @@ def confirm_quests(body: ConfirmQuests):
         if added:
             state["sprite"].update(mood="focused", spot="desk")
             state["timeline"].append({"at": _today(), "kind": "plan", "text": f"Planned {len(added)} quest(s)"})
+            _save(state)
         return {"state": _public(state), "added": added}
 
 
@@ -217,7 +270,80 @@ def confirm_activity(body: ConfirmActivity):
             "levelAfter": sprite["level"],
             "levelUp": sprite["level"] > before,
         }
-        return {"state": _public(state), "reward": reward, "duplicate": False}
+        offer = _room_offer(state, _clean_category(body.category)) if (done or memory) else None
+        _save(state)
+        return {"state": _public(state), "reward": reward, "duplicate": False, "roomOffer": offer}
+
+
+# ---------- rooms: places in the player's world that exist because of what they really do ----------
+
+ROOM_TEMPLATES = {
+    "gym": {"name": "Fitness Studio", "categories": ["fitness"]},
+    "cafe": {"name": "Café", "categories": ["food", "social"]},
+    "library": {"name": "Library", "categories": ["study"]},
+    "workshop": {"name": "Workshop", "categories": ["work", "creative"]},
+    "garden": {"name": "Garden", "categories": ["rest", "chores"]},
+}
+
+
+def _template_for(category: str) -> str | None:
+    return next((t for t, v in ROOM_TEMPLATES.items() if category in v["categories"]), None)
+
+
+def _room_offer(state: dict, category: str) -> dict | None:
+    """Offer a room only after a confirmed activity, once, and never one the player already has or dismissed."""
+    template = _template_for(category)
+    if not template or template in state["dismissedRooms"] or any(r["template"] == template for r in state["rooms"]):
+        return None
+    t = ROOM_TEMPLATES[template]
+    return {"template": template, "suggestedName": t["name"], "categories": t["categories"], "because": category}
+
+
+class RoomIn(BaseModel):
+    player: str
+    template: str
+    name: str | None = Field(default=None, max_length=30)
+
+
+@router.post("/rooms/accept")
+def accept_room(body: RoomIn):
+    if body.template not in ROOM_TEMPLATES:
+        raise HTTPException(400, f"template must be one of {sorted(ROOM_TEMPLATES)}")
+    with _lock:
+        state = _get(body.player)
+        room = next((r for r in state["rooms"] if r["template"] == body.template), None)
+        if not room:
+            t = ROOM_TEMPLATES[body.template]
+            room = {
+                "id": body.template,
+                "template": body.template,
+                "name": (body.name or t["name"]).strip() or t["name"],
+                "categories": t["categories"],
+                "createdAt": _today(),
+            }
+            state["rooms"].append(room)
+            state["timeline"].append({"at": _today(), "kind": "room", "text": f"Opened a portal to the {room['name']}"})
+            _save(state)
+        return {"state": _public(state), "room": room}
+
+
+@router.post("/rooms/dismiss")
+def dismiss_room(body: RoomIn):
+    with _lock:
+        state = _get(body.player)
+        if body.template not in state["dismissedRooms"]:
+            state["dismissedRooms"].append(body.template)
+            _save(state)
+        return {"state": _public(state)}
+
+
+@router.post("/rooms/remove")
+def remove_room(body: RoomIn):
+    with _lock:
+        state = _get(body.player)
+        state["rooms"] = [r for r in state["rooms"] if r["template"] != body.template]
+        _save(state)
+        return {"state": _public(state)}
 
 
 # ---------- Gemini: pixel-art souvenir (image model on the Cloud endpoint, uses project credits) ----------
@@ -277,17 +403,30 @@ def make_souvenir(memory_id: str, body: SouvenirIn):
 
     with _lock:
         _images[memory_id] = (img.data, img.mime_type or "image/png")
+        if db() is not None and len(img.data) < 900_000:
+            try:
+                db().collection("souvenirs").document(memory_id).set({"data": img.data, "mime": img.mime_type or "image/png", "player": body.player})
+            except Exception as exc:
+                print(f"[storage] souvenir save failed: {str(exc)[:200]}")
         memory["souvenir"] = {
             "kind": "generated",
             "imageUrl": f"/api/souvenirs/{memory_id}?v={uuid.uuid4().hex[:6]}",
             "emoji": memory["souvenir"].get("emoji"),
             "label": "Pixel souvenir made by Gemini" + (" from your photo" if body.photo else ""),
         }
+        _save(state)
         return {"state": _public(state), "memory": memory}
 
 
 @router.get("/souvenirs/{memory_id}")
 def souvenir_image(memory_id: str):
+    if memory_id not in _images and "/" not in memory_id and db() is not None:
+        try:
+            snap = db().collection("souvenirs").document(memory_id).get(timeout=8)
+            if snap.exists:
+                _images[memory_id] = (snap.get("data"), snap.get("mime"))
+        except Exception as exc:
+            print(f"[storage] souvenir load failed: {str(exc)[:200]}")
     if memory_id not in _images:
         raise HTTPException(404, "no image")
     data, mime = _images[memory_id]
@@ -368,6 +507,8 @@ def system_instruction(state: dict) -> str:
         lines.append("Recent memories on the shelf: " + "; ".join(f"{m['title']} ({m['date']})" for m in state["memories"][-4:]) + ".")
     else:
         lines.append("The memory shelf is empty so far.")
+    if state.get("rooms"):
+        lines.append("Places in the player's world so far: Home, " + ", ".join(r["name"] for r in state["rooms"]) + ".")
     lines.append("")
     lines.append("When the conversation starts, greet the player in one short sentence that uses what you know, then ask about their day.")
     return "\n".join(lines)

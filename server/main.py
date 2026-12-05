@@ -51,7 +51,9 @@ def rate_limit(ip: str) -> None:
 
 @app.get("/api/health")
 def healthz():
-    return {"ok": True, "live_model": LIVE_MODEL, "key_configured": bool(os.environ.get("GEMINI_API_KEY"))}
+    from .game import storage_status
+
+    return {"ok": True, "live_model": LIVE_MODEL, "key_configured": bool(os.environ.get("GEMINI_API_KEY")), "storage": storage_status()}
 
 
 @app.post("/api/live-token")
