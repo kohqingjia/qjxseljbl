@@ -2,15 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { AvatarSprite } from './Onboarding';
 import { RoomAmbience, WindowScene } from './WorldLayer';
 import { useAvatarUrl } from './playerStore';
+import { useWalk } from './useWalk';
+
+const HOME_BOUNDS = { minX: 40, maxX: 640, minY: 205, maxY: 300 };
 
 export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
 // The 112px cells in the shared transparent atlas are reused in the game
 // and asset workbench; the model audio meter controls the mouth frame.
-function Pip({ mood, audioLevel, spot }: { mood: SpriteMood; audioLevel: number; spot: string }) {
+function Pip({ mood, audioLevel, spot, keyWalking=false, keyDir=0 }: { mood: SpriteMood; audioLevel: number; spot: string; keyWalking?: boolean; keyDir?: number }) {
   const prevSpot=useRef(spot);
-  const [walking,setWalking]=useState(false);
-  const [direction,setDirection]=useState(1);
+  const [autoWalking,setWalking]=useState(false);
+  const [autoDirection,setDirection]=useState(1);
+  const walking=autoWalking||keyWalking;
+  const direction=keyDir||autoDirection;
   const [tick,setTick]=useState(0);
   const avatar=useAvatarUrl();
   useEffect(()=>{
@@ -40,7 +45,8 @@ export function spotPosition(spot: string): [number, number] {
 }
 
 export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; spot?: string; audioLevel?: number }) {
-  const position = spotPosition(spot);
+  const walk = useWalk(spotPosition(spot), HOME_BOUNDS);
+  const position = walk.pos;
   return <svg className="room-art" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip, a human chibi adventurer in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
       <pattern id="wall" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cad7ba"/><path d="M0 0H40M0 0V40" stroke="#b4c3a4" strokeWidth="1" opacity=".42"/><rect x="20" y="19" width="2" height="2" fill="#abbf9a" opacity=".5"/></pattern>
@@ -121,7 +127,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
     <RoomAmbience/>
-    <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`}}><Pip mood={mood} audioLevel={audioLevel} spot={spot}/></g>
+    <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`, transition: walk.manual ? 'none' : undefined}}><Pip mood={mood} audioLevel={audioLevel} spot={spot} keyWalking={walk.moving} keyDir={walk.manual ? walk.dir : 0}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
 }

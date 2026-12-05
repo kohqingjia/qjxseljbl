@@ -6,6 +6,9 @@ import { createPortal } from 'react-dom';
 import { AvatarSprite } from './Onboarding';
 import { useAvatarUrl } from './playerStore';
 import './rooms.css';
+import { useWalk } from './useWalk';
+
+const ROOM_BOUNDS = { minX: 60, maxX: 660, minY: 300, maxY: 372 };
 
 type Template = 'cafe' | 'gym' | 'library' | 'workshop' | 'garden';
 export type Room = { id: string; template: string; name: string; categories: string[]; createdAt?: string };
@@ -110,9 +113,11 @@ function RoomCharacter({ mood, audioLevel, at }: { mood: Mood; audioLevel: numbe
   const avatar = useAvatarUrl();
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => setTick(v => (v + 1) % 60), 180); return () => window.clearInterval(t); }, []);
-  const frame = mood === 'celebrating' ? 6 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
-  return <g transform={`translate(${at[0] - 73} ${at[1] - 139}) scale(1.3)`}>
-    {avatar ? <AvatarSprite url={avatar} mood={mood} walking={false} />
+  const walk = useWalk(at, ROOM_BOUNDS);
+  const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
+  const flip = walk.manual && walk.dir < 0;
+  return <g transform={`translate(${walk.pos[0] - 73 + (flip ? 145.6 : 0)} ${walk.pos[1] - 139}) scale(${flip ? -1.3 : 1.3} 1.3)`}>
+    {avatar ? <AvatarSprite url={avatar} mood={mood} walking={walk.moving} />
       : <svg width="112" height="112" viewBox={(frame * 112) + ' 0 112 112'} overflow="hidden"><image href="/daylings/pip-frames.svg" width="896" height="112" style={{ imageRendering: 'pixelated' }} /></svg>}
   </g>;
 }
