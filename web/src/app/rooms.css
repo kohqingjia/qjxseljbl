@@ -1,0 +1,74 @@
+/* Personal rooms: portals on the home wall, the room scene, the "In this room" list and the invitation card. */
+
+/* Portal: 32x50 room units, hung on the back wall. The ::after gives a 44px tap area on small screens. */
+.room-portal{position:absolute;width:calc(32/720*100%);aspect-ratio:16/25;padding:0;border:0;background:none;z-index:1}
+.room-portal::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.room-portal svg{display:block;width:100%;height:100%;image-rendering:pixelated}
+.room-portal:hover svg,.room-portal:focus-visible svg{transform:translateY(-4%)}
+.room-portal:focus-visible{outline:3px solid var(--ink,#3a2e22);outline-offset:3px}
+.portal-shimmer.a{animation:room-shimmer 1.6s steps(1,end) infinite}
+.portal-shimmer.b{animation:room-shimmer 1.6s steps(1,end) -.8s infinite}
+@keyframes room-shimmer{0%,49%{opacity:1}50%,100%{opacity:0}}
+.room-portal.appear{animation:room-portal-appear 1.2s steps(8,end) both}
+@keyframes room-portal-appear{0%{opacity:0;transform:translateY(-60%) scale(.4)}40%{opacity:1;transform:translateY(0) scale(1.25)}60%{transform:scale(.9)}80%{transform:scale(1.1)}100%{opacity:1;transform:scale(1)}}
+.room-portal-name{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);display:none;width:max-content;max-width:180px;padding:3px 7px;background:var(--cream,#fbefcf);border:2px solid var(--ink,#3a2e22);font-family:var(--hud,monospace);font-size:12px;font-weight:700;line-height:1.3;color:var(--ink,#3a2e22);pointer-events:none;z-index:3}
+.room-portal.edge .room-portal-name{left:auto;right:0;transform:none}
+.room-portal:hover .room-portal-name,.room-portal:focus-visible .room-portal-name{display:block}
+
+/* Scene */
+.room-scene{display:block;width:100%;height:100%;image-rendering:pixelated;animation:room-arrive .4s steps(4,end) both}
+@keyframes room-arrive{from{opacity:0}to{opacity:1}}
+.room-bar{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:stretch;gap:5px;width:max-content;max-width:96%;font-family:var(--hud,monospace);color:var(--ink,#3a2e22)}
+.room-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:5px 9px;border:2px solid var(--ink,#3a2e22);background:var(--cream,#fbefcf);box-shadow:0 2px 0 var(--ink,#3a2e22);font-weight:700;font-size:12px}
+.room-btn:hover,.room-btn[aria-expanded='true']{background:var(--wood-light,#d2a372)}
+.room-btn:active{transform:translateY(2px);box-shadow:none}
+.room-plate{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:4px 10px;background:var(--cream,#fbefcf);border:2px solid var(--ink,#3a2e22);font-size:13px;line-height:1.3;text-align:center}
+.room-plate b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-plate small{font-family:var(--text,sans-serif);font-size:11px;color:#6b5a48}
+
+/* "In this room": side panel on wide screens, bottom sheet on phones */
+.room-items{position:absolute;z-index:5;left:12px;top:152px;width:250px;max-height:calc(100dvh - 152px - var(--dock-h) - 190px);min-height:120px;display:flex;flex-direction:column;animation:room-rise .16s steps(3,end) both}
+@keyframes room-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.room-items header{display:flex;align-items:center;justify-content:space-between;padding-left:10px;background:var(--sage-dark,#405d45);color:var(--cream,#fbefcf)}
+.room-items h2{font-family:var(--hud,monospace);font-size:13px}
+.room-x{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:inherit}
+.room-x:focus-visible{outline-color:var(--cream,#fbefcf);outline-offset:-5px}
+.room-items ul{list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain}
+.room-items li{display:flex;align-items:center;gap:9px;padding:7px 9px;border-top:2px solid #e2d3ac}
+.room-items li:first-child{border-top:0}
+.room-thumb{flex:none;width:36px;height:36px;display:grid;place-items:center;background:#fff;border:2px solid var(--ink,#3a2e22);font-size:20px;line-height:1}
+.room-thumb img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.room-thumb.quest{background:var(--sage,#8db280)}
+.room-item-text{min-width:0;display:grid}
+.room-item-text b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-item-text small{font-family:var(--hud,monospace);font-size:11px;color:#6b5a48}
+.room-empty{padding:12px 10px;font-size:13px}
+
+/* Invitation card: sits just above the dialogue box, in the same voice */
+.room-offer{position:absolute;z-index:8;left:50%;bottom:calc(var(--dock-h) + 176px);transform:translateX(-50%);width:min(520px,calc(100vw - 24px));display:flex;gap:12px;padding:12px 14px 12px 12px;animation:room-offer-in .3s steps(4,end) both}
+@keyframes room-offer-in{from{opacity:0;transform:translateX(-50%) translateY(14px)}to{opacity:1;transform:translateX(-50%)}}
+.room-offer-art{flex:none;width:56px;align-self:flex-start;padding:6px 10px;background:var(--wall,#cad7ba);border:3px solid var(--ink,#3a2e22)}
+.room-offer-art svg{display:block;width:100%;image-rendering:pixelated}
+.room-offer-body{flex:1;min-width:0;display:grid;gap:8px}
+.room-offer-who{font-family:var(--hud,monospace);font-weight:700;font-size:13px}
+.room-offer-who span{font-weight:400}
+.room-offer p{font-size:16px;line-height:1.45}
+.room-offer-name{display:grid;gap:3px;font-family:var(--hud,monospace);font-size:12px;font-weight:700}
+.room-offer-name input{width:100%;min-height:44px;padding:6px 8px;background:#fff;border:2px solid var(--ink,#3a2e22);border-radius:0;font-family:var(--text,sans-serif);font-size:16px;font-weight:400}
+.room-offer-actions{display:flex;justify-content:flex-end;gap:10px}
+.room-offer-actions .btn{min-height:44px}
+.room-offer-error{background:#f6dccb;border:2px solid var(--danger,#a8553a);color:#7a3a25;font-size:13px;padding:6px 8px;overflow-wrap:anywhere}
+
+@media(max-width:640px){
+  .room-bar{top:4px;gap:3px}
+  .room-plate small{display:none}
+  .room-items{left:0;right:0;top:auto;bottom:var(--dock-h);width:auto;max-height:min(52dvh,calc(100dvh - var(--dock-h) - 60px));border-left:0;border-right:0;z-index:7;padding-bottom:env(safe-area-inset-bottom)}
+  .room-offer{bottom:calc(var(--dock-h) + 28px);padding:10px}
+  .room-offer-art{width:44px;padding:4px 7px}
+  .room-offer p{font-size:15px}
+  .room-offer-actions .btn{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .portal-shimmer{animation:none}
+  .portal-shimmer.b{opacity:0}
+}
