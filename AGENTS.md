@@ -258,6 +258,8 @@ Gemini looks at the photo and drafts the journal entry. It is read-only: nothing
   `/inbox` → `{ messages: [{ id, sender, subject, snippet, dateLabel }] }` (8 latest, Primary); `/message {id}` → `{ message: {… body} }`;
   `/draft-reply {id, instruction}` → `{ draft: { to, subject, body } }` (Gemini, nothing saved); `/save-draft {id, to, subject, body}` → `{ id, sent: false }` (Gmail DRAFT only);
   `/propose { player, kind: "agenda"|"event"|"message", id? }` → `{ quests: [DraftQuest] }` (Gemini; shown in the normal quest confirm card).
+- `/me` checks the token was issued for our client ID (`tokeninfo.aud`). Accounts listed in env `DEMO_SEED_EMAILS` get a small seeded history (2 memories, level 2, 3 quests) on first sign-in; sign-up still runs and keeps it.
+- OAuth app: Google Auth Platform, External + Testing; only listed test users can sign in. Client: "Web client 1", origin = the Cloud Run URL.
 - Never: sending mail, writing to the calendar, storing tokens or mail content. Email/calendar text is treated as untrusted data in prompts.
 - Honest limit: game-state routes still trust the `player` string; the Google token is verified for the Workspace routes and for choosing the player id, not on every state call.
 

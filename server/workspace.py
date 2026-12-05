@@ -17,7 +17,8 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .game import CATEGORIES, TEXT_MODELS, _clean_category, _clean_effort, _get, _lock, text_client
+from .game import (CATEGORIES, TEXT_MODELS, ConfirmQuests, QuestIn, _clean_category, _clean_effort, _get, _lock, _save, _seed_demo,
+                   confirm_quests, text_client)
 
 router = APIRouter(prefix="/api/workspace")
 SGT = datetime.timezone(datetime.timedelta(hours=8))
@@ -57,6 +58,49 @@ def _google(token: str, url: str, body: dict | None = None) -> dict:
 def config():
     """Public settings for the browser's Google sign-in. `clientId` is null until the OAuth client is configured."""
     return {"clientId": os.environ.get("GOOGLE_OAUTH_CLIENT_ID") or None, "scopes": SCOPES}
+
+
+# Demo accounts that start with some history (comma-separated emails in DEMO_SEED_EMAILS).
+SEED_EMAILS = {e.strip().lower() for e in os.environ.get("DEMO_SEED_EMAILS", "").split(",") if e.strip()}
+
+
+def _seed_account(player: str, name: str) -> None:
+    with _lock:
+        state = _get(player)
+        if state.get("seeded") or state["memories"] or state["quests"]:
+            return
+        _seed_demo(state)
+        for m in state["memories"]:
+            m["title"] = m["title"].replace("with Edsel", "with QJ")
+        state["seeded"] = True
+        _save(state)
+    confirm_quests(ConfirmQuests(player=player, quests=[
+        QuestIn(title="Polish the demo pitch", category="work", effort=3, minutes=45, priority="high"),
+        QuestIn(title="Evening gym session", category="fitness", effort=2, minutes=40),
+        QuestIn(title="Read one chapter before bed", category="learning", effort=1, minutes=20, priority="low"),
+    ]))
+
+
+@router.post("/me")
+def me(authorization: str | None = Header(default=None)):
+    """Confirms the token belongs to OUR sign-in client and returns the game identity for that Google account."""
+    token = _token(authorization)
+    info = _google(token, "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"access_token": token}))
+    client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID")
+    if not client_id or info.get("aud") != client_id:
+        raise HTTPException(401, "That sign-in was not issued for Daylings.")
+    user = _google(token, "https://www.googleapis.com/oauth2/v3/userinfo")
+    if not user.get("sub"):
+        raise HTTPException(401, "Could not confirm the Google account.")
+    player = "g-" + str(user["sub"])
+    name = (user.get("given_name") or user.get("name") or "").strip()
+    email = (user.get("email") or "").lower()
+    if email in SEED_EMAILS:
+        try:
+            _seed_account(player, name)
+        except Exception as exc:
+            print(f"[workspace] seed failed: {str(exc)[:200]}")
+    return {"player": player, "name": name, "email": email, "picture": user.get("picture")}
 
 
 def _fmt(dt: str | None, date: str | None) -> str:
