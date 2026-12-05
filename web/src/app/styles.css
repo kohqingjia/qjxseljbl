@@ -188,3 +188,49 @@ button.talk:active:not(:disabled){transform:translateY(-13px);box-shadow:0 1px 0
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .level-banner{animation:none}
 }
+
+/* Paint the entire game viewport. Keep the central scene and its hitboxes uniformly scaled. */
+.stage{
+  --scene-h:min(calc(100vw * 440 / 720),calc(100dvh - var(--dock-h)));
+  --scene-w:calc(var(--scene-h) * 720 / 440);
+  --edge-wall:#cad7ba;--edge-line:#b4c3a4;--edge-base:#a3b48f;--edge-floor:#dfbd91;--edge-grain:#c49c71;
+  --floor-offset:calc(var(--scene-h) * 58 / 440);
+  isolation:isolate;
+}
+.stage::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:100vw;height:calc(100dvh - var(--dock-h));--floor-line:calc(50% + var(--floor-offset));
+  background:
+    repeating-linear-gradient(0deg,transparent 0 27px,var(--edge-grain) 28px 29px) left bottom / 100% calc(50% - var(--floor-offset)) no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 39px,var(--edge-line) 40px 41px) left top / 100% calc(50% + var(--floor-offset) - 12px) no-repeat,
+    linear-gradient(to bottom,var(--edge-wall) 0 calc(var(--floor-line) - 12px),var(--edge-base) calc(var(--floor-line) - 12px) var(--floor-line),var(--edge-floor) var(--floor-line) 100%);
+}
+.stage:has(.room-art)::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:0;transform:translateX(-50%);width:100vw;height:100%;
+  background:url('/daylings/places/home-edge-left.svg') left center / auto 100% no-repeat,url('/daylings/places/home-edge-right.svg') right center / auto 100% no-repeat;
+  image-rendering:pixelated;
+}
+.stage:has(.room-scene[data-template="gym"]){--edge-wall:#d6dfd6;--edge-line:#bcc9bd;--edge-base:#56615b;--edge-floor:#6b756e;--edge-grain:#5c665f}
+.stage:has(.room-scene[data-template="cafe"]){--edge-wall:#f3e2bf;--edge-line:#dcc59c;--edge-base:#8d6b4b;--edge-floor:#e6c9a0;--edge-grain:#c7a77c}
+.stage:has(.room-scene[data-template="library"]){--edge-wall:#e4d6ba;--edge-line:#d3c3a3;--edge-base:#76563e;--edge-floor:#c99966;--edge-grain:#b3854f}
+.stage:has(.room-scene[data-template="workshop"]){--edge-wall:#d9d3bf;--edge-line:#c6bfa8;--edge-base:#6f5a43;--edge-floor:#d8c3a0;--edge-grain:#bfa67e}
+.stage:has(.room-scene[data-template="garden"]){--edge-wall:#cfe8e4;--edge-line:#b9d7c5;--edge-base:#7f9d6c;--edge-floor:#b5c894;--edge-grain:#97b479}
+.stage:has(.public-place-art){--edge-wall:#dce1d2;--edge-line:#cfd7c7;--edge-base:#aab6a3;--edge-floor:#d9c5a5;--edge-grain:#bca98a;--floor-offset:calc(var(--scene-h) * 64 / 440)}
+.stage:has(.public-place-art[data-place="demo-hawker-centre"]){--edge-wall:#e5d9bd;--edge-line:#cdbb99;--edge-base:#9e8864;--edge-floor:#d6c5a5;--edge-grain:#b6a380}
+.stage:has(.public-place-art[data-place="demo-marina-park"]){--edge-wall:#c8dfe2;--edge-line:#bed8da;--edge-base:#90b7a2;--edge-floor:#b7cda2;--edge-grain:#a0ba8c}
+:root[data-home="active_den"] .stage:has(.room-art){--edge-wall:#bfd7cf;--edge-line:#a5c4b6}
+:root[data-home="cosy_lounge"] .stage:has(.room-art){--edge-wall:#ead3bd;--edge-line:#d6bba4}
+:root[data-home="makers_loft"] .stage:has(.room-art){--edge-wall:#e1d5ad;--edge-line:#cbbd91}
+:root[data-home="builders_studio"] .stage:has(.room-art){--edge-wall:#c7d5d8;--edge-line:#adbfc3}
+:root[data-home="garden_room"] .stage:has(.room-art){--edge-wall:#c3d9ad;--edge-line:#abc399}
+.hud-bottom .dialogue{position:relative;padding-right:38px}
+.lw-chat-toggle{position:absolute;top:5px;right:5px;width:30px;height:30px;display:grid;place-items:center;border:2px solid var(--ink);background:var(--cream);font:700 17px/1 var(--hud);padding:0}
+.hud-bottom .dialogue.min{width:auto;max-width:calc(100vw - 32px);min-height:44px;padding:5px 40px 5px 8px;gap:6px;cursor:pointer}
+.hud-bottom .dialogue.min .portrait{width:36px;height:36px;border-width:2px}
+.hud-bottom .dialogue.min .portrait :is(svg,img){width:30px;height:30px;object-fit:contain}
+.hud-bottom .dialogue.min :is(.line,.you-line,.typed-row){display:none}
+.lw-furniture-alert{display:flex;align-items:center;gap:9px;padding:8px 12px;background:#f9e4a5;color:#5d452e;text-align:left;max-width:100%}
+.lw-furniture-alert>span:first-child{font-size:23px;color:#a46b19}
+.lw-furniture-alert b,.lw-furniture-alert small{display:block}
+.lw-furniture-alert small{font-size:11px;overflow-wrap:anywhere}
+@media(max-width:640px){.lw-chat-toggle{width:32px;height:32px}.hud-bottom .dialogue.min{max-width:90vw}}
