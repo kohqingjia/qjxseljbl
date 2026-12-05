@@ -235,7 +235,7 @@ export default function QuestBoard<S extends BoardHolder, R extends { state: S; 
                   <h3>{quest.title}</h3>
                   <ul className="qb-meta" aria-label="Quest details">
                     <li><Icon name={quest.category} />{cap(quest.category)}</li>
-                    <li>Effort {quest.effort}</li>
+                    <li>{quest.effort} EP · Effort</li>
                     <li>{duration(quest.minutes)}</li>
                   </ul>
                 </div>
