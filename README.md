@@ -164,3 +164,44 @@ Talk to Pip → plan today's quests → confirm → log a completed real-life ac
 ### Final demo polish
 - [ ] Full-viewport scenery, mounted room hotspots, actual XP reward chest, furniture unlock notification, Hawker Centre and Marina Park — [PR #13](https://github.com/kohqingjia/qjxseljbl/pull/13), pending build/deploy verification.
 - [x] Full-body avatar generation validation and retry (merged; existing avatars may need a redraw).
+
+## Architecture (C4)
+
+### Level 1: System context
+
+```mermaid
+C4Context
+  title Daylings: system context
+  Person(player, "Player", "Logs their real day and plays on phone or desktop")
+  System(daylings, "Daylings", "Cosy pixel life-sim that grows from the player's real day")
+  System_Ext(gemini, "Gemini", "Text, image, speech and Live voice models")
+  System_Ext(google, "Google account", "Sign-in, Calendar and Gmail (read-only, optional)")
+  Rel(player, daylings, "Plays, logs activities, talks", "HTTPS")
+  Rel(daylings, gemini, "Plans quests, draws avatars and trophies, reflects")
+  Rel(player, google, "Signs in and grants read-only access")
+  Rel(daylings, google, "Reads events and mail with the player's token")
+```
+
+### Level 2: Containers
+
+```mermaid
+C4Container
+  title Daylings: containers
+  Person(player, "Player")
+  System_Boundary(run, "Cloud Run service: daylings (asia-southeast1)") {
+    Container(web, "Web app", "React, TypeScript, Vite", "Pixel rooms, quests, shelf, shared places. Served as static files")
+    Container(api, "API", "Python, FastAPI", "Game rules, XP and stats, rooms, presence, Gemini calls")
+  }
+  ContainerDb(db, "Firestore", "Document store", "Player state, memories, avatars")
+  System_Ext(secrets, "Secret Manager", "Holds the Gemini API key")
+  System_Ext(gemini, "Gemini on Vertex AI / Gemini API", "Text, image and Live voice")
+  System_Ext(google, "Google OAuth, Calendar, Gmail", "Read-only, optional")
+  Rel(player, web, "Uses", "HTTPS")
+  Rel(web, api, "Calls", "JSON over HTTPS")
+  Rel(web, gemini, "Live voice session", "WebSocket, short-lived token from the API")
+  Rel(web, google, "Sign-in in the browser")
+  Rel(api, db, "Reads and writes")
+  Rel(api, gemini, "Generates text and pixel art")
+  Rel(api, google, "Verifies the token, reads Calendar and Gmail; tokens are never stored")
+  Rel(api, secrets, "Reads key at start")
+```
