@@ -1,5 +1,3 @@
-import React from 'react';
-
 export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
 // Temporary, original vector pixel-art concept. Edsel's final world module
@@ -32,9 +30,13 @@ function Pip({ mood, audioLevel }: { mood: SpriteMood; audioLevel: number }) {
   </g>;
 }
 
-export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; memoryCount: number; spot?: string; audioLevel?: number }) {
-  const position = spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
-  return <svg className="room-art" viewBox="0 0 720 440" role="img" aria-label="Pip the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
+export function spotPosition(spot: string): [number, number] {
+  return spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
+}
+
+export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; spot?: string; audioLevel?: number }) {
+  const position = spotPosition(spot);
+  return <svg className="room-art" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
       <pattern id="wall" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cad7ba"/><path d="M0 0H40M0 0V40" stroke="#b4c3a4" strokeWidth="1" opacity=".42"/><rect x="20" y="19" width="2" height="2" fill="#abbf9a" opacity=".5"/></pattern>
       <pattern id="floor" width="84" height="30" patternUnits="userSpaceOnUse"><rect width="84" height="30" fill="#dfbd91"/><path d="M0 29H84M42 0V29" stroke="#c49c71" strokeWidth="2" opacity=".65"/><path d="M7 9H28M54 19H75" stroke="#eed2ac" strokeWidth="3" opacity=".7"/></pattern>
@@ -79,10 +81,6 @@ export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLev
       <path d="M440 113V127H448V113ZM633 113V127H641V113Z" fill="#8c694a"/>
       <rect x="441" y="76" width="15" height="27" fill="#8c9e72"/><rect x="457" y="69" width="15" height="34" fill="#ca966c"/><rect x="474" y="80" width="12" height="23" fill="#f1d08c"/>
       <rect x="442" y="81" width="13" height="3" fill="#e2e5b5"/><rect x="458" y="74" width="13" height="3" fill="#e6bd8f"/>
-      <path d="M508 84H534V103H508Z" fill="#a96f4b"/><path d="M510 88H532V103H510Z" fill="#e5b98c"/>
-      <path d="M518 84V67H522V84ZM518 76H509V70H518ZM522 72H531V66H522Z" fill="#588562"/>
-      {memoryCount > 0 ? <g className="memory-souvenir"><path d="M560 85H594V91H590V99H564V91H560Z" fill="#865f42"/><path d="M564 85H590V91H586V96H568V91H564Z" fill="#e9bc73"/><rect x="566" y="80" width="20" height="5" fill="#f5d99c"/><path d="M579 81L594 67L598 70L585 84Z" fill="#78563e"/><rect x="558" y="102" width="39" height="2" fill="#efc47b"/></g> : <g><rect x="562" y="78" width="28" height="24" fill="#d8c6a0"/><rect x="566" y="82" width="20" height="16" fill="#f5e7c5"/><path d="M571 94L576 87L581 94Z" fill="#bacba5"/></g>}
-      <path d="M620 76H633V83H638V103H615V83H620Z" fill="#b8a5ba"/><rect x="619" y="88" width="15" height="11" fill="#d3c3d7"/><rect x="623" y="70" width="8" height="6" fill="#846a87"/>
     </g>
     {/* Bed */}
     <g shapeRendering="crispEdges">
@@ -121,7 +119,7 @@ export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLev
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
-    <g className="sprite-position" style={{transform: `translate(${position[0]}px, ${position[1]}px)`}}><Pip mood={mood} audioLevel={audioLevel}/></g>
+    <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`}}><Pip mood={mood} audioLevel={audioLevel}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
 }
