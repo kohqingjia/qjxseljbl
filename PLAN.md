@@ -389,3 +389,13 @@ Keep the proven personal Scrum engine, but do not make the player feel like a pr
 | Retrospective | Campfire Reflection |
 
 Show the definition of Quest Pace beside the number and the genuine empty-history state. No renamed metric may mislead: EP is effort, XP is a reward, duration is minutes; the timer does not award XP. Weekly Adventure still runs Monday–Sunday in Singapore for the demo; committed weeks, velocity thresholds, focus logging and confirmation remain unchanged. Technical docs can retain Scrum terminology in parentheses. Pitch narration should emphasise the RPG experience and explain that Gemini uses personal Scrum underneath to plan realistic quests.
+
+---
+
+## Buddy List — friends and social adventures (QJ)
+
+- Small Buddy List entry in the game Menu, with a friend's nickname, most recently shared level and voluntary activity status (Available, Studying, Working, Co-op Focus, Exploring, Resting, Busy, Private). No productivity ranking, automatic GPS, private quest titles, calendar/mail, real-world presence or private avatar links.
+- Add via an unguessable friend code; the recipient must explicitly accept. Show pending incoming/outgoing requests, decline/cancel/remove; no private status visible until friendship is accepted.
+- Demo slice: independent opt-in social profiles using browser-held high-entropy capability tokens and Firestore-backed relationships. No arbitrary player ID lookup. Share the current game level only after opt-in; label it as a shared snapshot, not authenticated progression. Status is manually chosen and clearly dated, not proof of what someone is doing. Do not expose Google identifiers or raw game UUIDs. No public directory, chat or live location. Code exchange is explicit.
+- Production: bind buddy identity to verified account sessions once game ownership is enforced, support opt-in live availability and shared public room invitations. Add safe sharing/privacy controls and block/report before broad public use.
+- Acceptance: two synthetic profiles create distinct codes, send/accept request, see each other's shared level/status, update status, remove friend; invalid tokens and non-friends cannot read profiles. Verify persistence and transactional relationship changes.
