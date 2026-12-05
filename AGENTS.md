@@ -145,6 +145,41 @@ Pass `completed_quest_titles` from the tool call as `questTitles`. Sending the s
 
 Errors are JSON `{ "detail": "…" }` or `{ "error": "…" }` with 4xx/5xx: show the text.
 
+### Stats and achievements (built — for the character sheet screen)
+Every `state` object now also has `stats`, derived on the server from confirmed quests, memories and activities:
+```json
+"stats": {
+  "title": "Scholar",
+  "attributes": [{ "key": "intellect", "name": "Intellect", "points": 5, "level": 2 }, …],
+  "totals": { "xpEarned": 140, "questsDone": 1, "questsActive": 0, "memories": 2, "rooms": 0, "daysActive": 2, "effortPoints": 5 },
+  "achievements": [{ "key": "first_quest", "name": "First Step", "description": "Finish your first quest", "progress": 1, "goal": 1, "unlocked": true }, …],
+  "achievementsUnlocked": 4
+}
+```
+Attributes: Intellect (study), Career (work), Fitness (fitness), Social (social, food), Creativity (creative), Wellbeing (rest, chores, other).
+Points = effort of finished quests + 2 per memory in that area; attribute level = 1 + points ÷ 5. `title` follows the strongest attribute
+(Scholar, Builder, Athlete, Friend, Maker, Caretaker; "Newcomer" at zero). Nine achievements, each with progress and goal.
+To celebrate a new achievement, compare `achievements[].unlocked` before and after a confirm call.
+
+### Rooms and portals (built — rooms exist because of what the player really does)
+- `state.rooms`: `[{ "id": "gym", "template": "gym", "name": "Fitness Studio", "categories": ["fitness"], "createdAt": "2026-12-05" }]`.
+  Home is implicit and always exists. Show a portal only for rooms in this list.
+- `POST /api/activities/confirm` now also returns **`roomOffer`**: `null`, or
+  `{ "template": "cafe", "suggestedName": "Café", "categories": ["food","social"], "because": "food" }`.
+  It appears only after a confirmed activity, only for a room the player does not have and has not dismissed.
+- **`POST /api/rooms/accept`** `{ player, template, name? }` → `{ state, room }` (name lets the player rename it).
+- **`POST /api/rooms/dismiss`** `{ player, template }` → `{ state }` (never offered again).
+- **`POST /api/rooms/remove`** `{ player, template }` → `{ state }` (logs and memories are kept).
+- Templates: `gym` (fitness), `cafe` (food, social), `library` (study), `workshop` (work, creative), `garden` (rest, chores).
+- A room shows the memories and finished quests whose `category` is in `room.categories`. Entering a room is frontend-only and gives no XP.
+- The sprite is told which places exist, so it can mention them.
+
+### Storage and players
+Game state and generated souvenir images are stored in **Firestore** (`players/{player}`, `souvenirs/{memoryId}`) and survive deploys.
+`GET /api/health` reports `"storage": "firestore"`. A player is identified by the `player` string only: there is **no login yet**, so
+separate browsers/devices are separate players, and anyone who knows a player string can read that state. Fine for the demo; real
+sign-in is not built.
+
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
 → `{ state, memory }`, where `memory.souvenir` becomes

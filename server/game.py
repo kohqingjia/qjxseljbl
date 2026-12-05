@@ -117,8 +117,68 @@ def _get(player_id: str) -> dict:
     return _players[player_id]
 
 
+ATTRIBUTES = {
+    "intellect": ("Intellect", ["study"]),
+    "career": ("Career", ["work"]),
+    "fitness": ("Fitness", ["fitness"]),
+    "social": ("Social", ["social", "food"]),
+    "creativity": ("Creativity", ["creative"]),
+    "wellbeing": ("Wellbeing", ["rest", "chores", "other"]),
+}
+TITLES = {"intellect": "Scholar", "career": "Builder", "fitness": "Athlete", "social": "Friend", "creativity": "Maker", "wellbeing": "Caretaker"}
+
+
+def _stats(state: dict) -> dict:
+    """Character sheet, derived only from confirmed quests, memories and activities. Nothing here is stored."""
+    done = [q for q in state["quests"] if q["status"] == "done"]
+    memories = state["memories"]
+    activities = [t for t in state["timeline"] if t["kind"] == "activity"]
+    points = {key: 0 for key in ATTRIBUTES}
+    for key, (_, cats) in ATTRIBUTES.items():
+        points[key] += sum(q["effort"] for q in done if q["category"] in cats)
+        points[key] += 2 * sum(1 for m in memories if m["category"] in cats)
+    attributes = [{"key": k, "name": ATTRIBUTES[k][0], "points": points[k], "level": 1 + points[k] // 5} for k in ATTRIBUTES]
+    top = max(attributes, key=lambda a: a["points"])
+    days = sorted({t["at"] for t in activities})
+    generated = sum(1 for m in memories if m["souvenir"].get("kind") == "generated")
+    today_done = sum(1 for q in done if q.get("day") == _today())
+    level = state["sprite"]["level"]
+
+    def ach(key, name, description, value, goal):
+        return {"key": key, "name": name, "description": description, "progress": min(value, goal), "goal": goal, "unlocked": value >= goal}
+
+    achievements = [
+        ach("first_quest", "First Step", "Finish your first quest", len(done), 1),
+        ach("first_memory", "Keepsake", "Keep your first memory", len(memories), 1),
+        ach("three_in_a_day", "On a Roll", "Finish 3 quests in one day", today_done, 3),
+        ach("big_one", "Heavy Lifter", "Finish a quest worth 5 points or more", max([q["effort"] for q in done] or [0]), 5),
+        ach("collector", "Collector", "Keep 5 memories", len(memories), 5),
+        ach("pixel_art", "Pixel Souvenir", "Get a souvenir drawn by Gemini", generated, 1),
+        ach("new_place", "New Horizons", "Open a portal to a new room", len(state.get("rooms", [])), 1),
+        ach("level_3", "Growing Up", "Reach level 3", level, 3),
+        ach("two_days", "Back Again", "Log something on 2 different days", len(days), 2),
+    ]
+    return {
+        "title": TITLES[top["key"]] if top["points"] else "Newcomer",
+        "attributes": attributes,
+        "totals": {
+            "xpEarned": sum(t.get("xp", 0) for t in activities),
+            "questsDone": len(done),
+            "questsActive": sum(1 for q in state["quests"] if q["status"] == "active"),
+            "memories": len(memories),
+            "rooms": len(state.get("rooms", [])),
+            "daysActive": len(days),
+            "effortPoints": sum(q["effort"] for q in done),
+        },
+        "achievements": achievements,
+        "achievementsUnlocked": sum(1 for a in achievements if a["unlocked"]),
+    }
+
+
 def _public(state: dict) -> dict:
-    return {k: v for k, v in state.items() if k not in ("seenKeys", "dismissedRooms")}
+    out = {k: v for k, v in state.items() if k not in ("seenKeys", "dismissedRooms")}
+    out["stats"] = _stats(state)
+    return out
 
 
 def _norm(text: str) -> str:
