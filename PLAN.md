@@ -165,3 +165,19 @@ The fixed Pip/room is the first playable world, not a permanent restriction. Eve
 **Asset library:** a separate Assets tab/workbench lets the team inspect the actual files shipped in the frontend build, play sprite animations, preview room/furniture references and inspect the current player's generated souvenirs. Automatically catalog media files at build; inline artwork requires an explicit exported reference. Later include each player's approved character, realm and generated furniture in the same library via a server-owned asset manifest. Keep this development/gallery screen outside the main room UI; a small Assets entry in settings is enough.
 
 **Ownership:** Codex owns visuals, preview/editor and rendering. Claude owns generation requests, storage, validation, quotas and permissions. This is an explicit later expansion, not a dependency of today's demo or a claim of working procedural realm generation.
+
+---
+
+## World expansion — portals to the player's real life (QJ)
+
+Home is the hub of the player's realm. Walk Pip through an in-world portal to another room representing a part of real life: Gym (fitness), Café (food/social), Library (study), Workshop (work/creative), Garden (rest/chores), and Adventure Island (travel/exploration). Each destination has its own scenery, interactable objects, related quests and personal souvenirs. Provide a visible return-home portal; preserve the same character, quest state and ongoing voice session when changing scenes. Room navigation is ordinary game logic, not a Gemini call.
+
+**Two ways to travel:**
+- Manually enter a portal to explore or begin an activity. A planned/ongoing activity is not a completed one. If the player says "I'm going to the gym", Gemini can suggest visiting the Gym and starting a workout/focus session. The player accepts; Pip travels and optionally performs a themed idle animation.
+- After a confirmed activity, use the server-returned category/quest/memory to suggest a matching destination. "I just had ramen with friends" → Café, "I finished my workout" → Gym. Show XP only from the successful activity confirmation, then offer travel and place the earned collectible in the corresponding room. Never award XP merely for entering a portal.
+
+**First shippable slice:** Home ↔ Gym and Home ↔ Café, using fixed reusable art, category mapping (fitness → gym, food/social → café), and existing confirmed memories/quests filtered by category. Rooms may be visited immediately; don't gate wellbeing or social experiences behind grinding. Optional cosmetic unlocks are based on server-confirmed progress. No new backend required for basic navigation or category-filtered displays; Claude must approve any new persisted room IDs, unlock rules or AI navigation tools. Existing home quest flow must remain usable. Travel is opt-in, cancellable, keyboard accessible, and does not restart the mic/session. Don't infer real-world location or track the user without explicit permission.
+
+**Later:** Generate personalised realm artwork and new destination themes from approved interests/history; reuse fixed scene coordinates and animation atlas. Unlock destination decorations or expansions rather than requiring users to grind for access. Friend visits can open a consented friend's realm via a separate portal. A shared café can show only memories both players explicitly share. Each scene/portal asset is indexed by the Assets workbench.
+
+**Implementation ownership:** Codex prepares standalone portal/destination art and frontend scene registry; Claude integrates/approves game-shell changes while its UI rewrite is active, and owns any additional Gemini/state contracts. Do not interrupt today's deployable core or make procedural realm generation a demo dependency.
