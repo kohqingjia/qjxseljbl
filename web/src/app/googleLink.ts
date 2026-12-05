@@ -1,6 +1,7 @@
 // Google sign-in for the game: one consent gives the account identity plus read-only Calendar and Gmail
-// (and saving a reply as a draft). The access token lives in memory for this page only and is sent to our
-// backend per request; it is never written to storage.
+// (and saving a reply as a draft). The short-lived access token is kept for this browser tab only (sessionStorage, so it
+// survives the reload after sign-in and is gone when the tab closes) and is sent to our backend per request.
+// The server never stores it.
 import { useSyncExternalStore } from 'react';
 
 type TokenClient = { requestAccessToken: (o?: { prompt?: string }) => void };
@@ -8,9 +9,17 @@ declare global { interface Window { google?: { accounts: { oauth2: { initTokenCl
 
 export type GoogleAccount = { player: string; name: string; email: string };
 type Snap = { clientId: string | null; ready: boolean; token: string | null; account: GoogleAccount | null; granted: string };
-let snap: Snap = { clientId: null, ready: false, token: null, account: null, granted: '' };
+const KEEP = 'daylings-google';
+function restored(): Partial<Snap> {
+  try { const v = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); return v && typeof v.token === 'string' && v.account?.player ? { token: v.token, account: v.account, granted: String(v.granted || '') } : {}; } catch { return {}; }
+}
+let snap: Snap = { clientId: null, ready: false, token: null, account: null, granted: '', ...restored() };
 const subs = new Set<() => void>();
-const set = (p: Partial<Snap>) => { snap = { ...snap, ...p }; subs.forEach(f => f()); };
+const set = (p: Partial<Snap>) => {
+  snap = { ...snap, ...p };
+  try { if (snap.token && snap.account) sessionStorage.setItem(KEEP, JSON.stringify({ token: snap.token, account: snap.account, granted: snap.granted })); else sessionStorage.removeItem(KEEP); } catch { /* private mode */ }
+  subs.forEach(f => f());
+};
 export const useGoogle = () => useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => snap);
 export const googleToken = () => snap.token;
 
@@ -68,4 +77,13 @@ export async function gapi<T>(path: string, body: unknown = {}): Promise<T> {
   if (r.status === 401) set({ token: null, granted: '' });
   if (!r.ok) throw new Error(data.detail || data.error || 'Request failed (' + r.status + ').');
   return data as T;
+}
+
+/** Sign in and switch the game to this Google account's world (same world on any device). Reloads if the player changes. */
+export async function signInAsPlayer(): Promise<GoogleAccount> {
+  const account = await signInWithGoogle();
+  try {
+    if (localStorage.getItem('daylings-player') !== account.player) { localStorage.setItem('daylings-player', account.player); location.reload(); }
+  } catch { /* storage blocked: stay a guest with Google connected */ }
+  return account;
 }

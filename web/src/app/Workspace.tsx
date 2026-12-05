@@ -1,5 +1,6 @@
 import WorkspaceDesk, { type WorkspaceConnection, type WorkspaceDraft, type WorkspaceEvent, type WorkspaceMail, type WorkspaceMessage, type WorkspaceQuest, type WorkspaceSource } from './WorkspaceDesk';
-import { gapi, signInWithGoogle, signOutGoogle, useGoogle } from './googleLink';
+import { useState } from 'react';
+import { gapi, signInAsPlayer, signInWithGoogle, signOutGoogle, useGoogle } from './googleLink';
 
 // Connects Codex's WorkspaceDesk panel to the real backend. Read-only Calendar and Gmail; the only write is a Gmail draft.
 export default function Workspace({ player, onClose, onReview, onError }: { player: string; onClose: () => void; onReview: (quests: WorkspaceQuest[]) => void; onError: (message: string) => void }) {
@@ -24,4 +25,16 @@ export default function Workspace({ player, onClose, onReview, onError }: { play
     proposeQuests={async (source: WorkspaceSource) => (await gapi<{ quests: WorkspaceQuest[] }>('propose', { player, kind: source.kind, id: 'id' in source ? source.id : undefined })).quests}
     reviewQuests={onReview}
   />;
+}
+
+/** Menu entry: sign in with Google (your world follows your account), or show who is signed in. */
+export function GoogleMenuItem() {
+  const g = useGoogle();
+  const [error, setError] = useState('');
+  if (!g.clientId) return null;
+  if (g.account) return <button className="menu-item" onClick={() => signOutGoogle()}>Sign out of Google ({g.account.email})</button>;
+  return <>
+    <button className="menu-item" onClick={() => { setError(''); signInAsPlayer().catch(e => setError(e instanceof Error ? e.message : 'Sign-in failed.')); }}>Sign in with Google</button>
+    {error && <p className="menu-item" role="alert" style={{ color: '#9a2f22', fontSize: 12 }}>{error}</p>}
+  </>;
 }

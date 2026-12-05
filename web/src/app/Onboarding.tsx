@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { markAvatarBroken, useAvatarUrl, type Profile } from './playerStore';
 import './onboarding.css';
+import { signInAsPlayer, useGoogle } from './googleLink';
 
 type Focus = 'study' | 'fitness' | 'social' | 'creative' | 'work' | 'rest';
 type Step = 'name' | 'focus' | 'look' | 'drawing' | 'reveal';
@@ -49,7 +50,8 @@ function useTyped(text: string) {
 
 export default function Onboarding<S extends { profile?: Profile }>({ player, onDone }: { player: string; onDone: (state: S) => void }) {
   const [step, setStep] = useState<Step>('name');
-  const [name, setName] = useState('');
+  const google = useGoogle();
+  const [name, setName] = useState(() => (google.account?.name || '').slice(0, 20));
   const [focus, setFocus] = useState<Focus | null>(null);
   const [mode, setMode] = useState<'camera' | 'describe'>('camera');
   const [look, setLook] = useState('');
@@ -210,6 +212,10 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
         <label className="ob-label" htmlFor="ob-name">Your name</label>
         <input id="ob-name" className="field ob-input" autoFocus maxLength={20} autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" value={name} onChange={e => setName(e.target.value)} />
         <div className="ob-actions">
+          {google.clientId && !google.account && <button type="button" className="ob-google" onClick={() => { setError(''); signInAsPlayer().then(a => setName(n => n || a.name.slice(0, 20))).catch(e => setError(e instanceof Error ? e.message : 'Sign-in failed.')); }}>
+            <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.700-1.600 2.700-3.900 2.700-6.500z"/><path fill="#34A853" d="M9 18c2.400 0 4.500-.8 6-2.200l-2.900-2.200c-.8.500-1.800.9-3.100.9-2.300 0-4.300-1.600-5-3.700H1v2.300A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M4 10.700a5.400 5.400 0 0 1 0-3.400V5H1a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.600c1.300 0 2.500.500 3.400 1.300L15 2.300A9 9 0 0 0 1 5l3 2.300C4.700 5.200 6.700 3.600 9 3.600z"/></svg>
+            Sign in with Google</button>}
+          {google.account && <p className="ob-signed">Signed in as {google.account.email}</p>}
           <button type="button" className="ob-link" onClick={() => void submit({}, 'name', { name: 'Friend', focus: 'study' })}>Skip for now</button>
           <button className="btn primary" disabled={!name.trim()}>Next</button>
         </div>

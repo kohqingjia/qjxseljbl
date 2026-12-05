@@ -5,6 +5,7 @@ import PhotoPicker from './PhotoPicker';
 import SprintPlanner from './SprintPlanner';
 import Workspace from './Workspace';
 import { initGoogle } from './googleLink';
+import { GoogleMenuItem } from './Workspace';
 import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
@@ -280,6 +281,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen(true);}}>Weekly sprint</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setDeskOpen(true);}}>Mailbox and calendar</button>
+      <GoogleMenuItem/>
       <HandsFreeMenuItem control={handsFree}/>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>

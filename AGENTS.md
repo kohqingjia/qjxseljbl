@@ -249,6 +249,18 @@ full screen like an app.
 Gemini looks at the photo and drafts the journal entry. It is read-only: nothing is saved or completed. Prefill the journal page, let the player edit, and only on confirm call
 `/api/activities/confirm` (with `questIds` the player kept ticked) and then the souvenir endpoint with the same `photo`. The journal page's `PhotoPicker.tsx` already does this.
 
+### Google sign-in, Calendar and Gmail (built; needs the OAuth client ID to be set)
+- Browser: `web/src/app/googleLink.ts` (Google Identity Services token client). One consent = identity + `calendar.readonly` + `gmail.readonly` + `gmail.compose`.
+  The access token is kept for the tab only (sessionStorage) and sent as `Authorization: Bearer …`; the server never stores it. Signing in switches
+  the game to player id `g-<google sub>`, so the same world loads on any device. Guests (random id) still work.
+- `GET /api/workspace/config` → `{ clientId | null, scopes }` (null hides every Google button). Set with env `GOOGLE_OAUTH_CLIENT_ID` on Cloud Run.
+- All of these need the Bearer token: `POST /api/workspace/me` → `{ player, name, email }`; `/agenda` → `{ events: [{ id, title, startLabel, endLabel, location }] }` (today + tomorrow);
+  `/inbox` → `{ messages: [{ id, sender, subject, snippet, dateLabel }] }` (8 latest, Primary); `/message {id}` → `{ message: {… body} }`;
+  `/draft-reply {id, instruction}` → `{ draft: { to, subject, body } }` (Gemini, nothing saved); `/save-draft {id, to, subject, body}` → `{ id, sent: false }` (Gmail DRAFT only);
+  `/propose { player, kind: "agenda"|"event"|"message", id? }` → `{ quests: [DraftQuest] }` (Gemini; shown in the normal quest confirm card).
+- Never: sending mail, writing to the calendar, storing tokens or mail content. Email/calendar text is treated as untrusted data in prompts.
+- Honest limit: game-state routes still trust the `player` string; the Google token is verified for the Workspace routes and for choosing the player id, not on every state call.
+
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
 → `{ state, memory }`, where `memory.souvenir` becomes
