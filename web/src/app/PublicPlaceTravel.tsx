@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import './public-place-travel.css';
+import { useWalk } from './useWalk';
 
 export type SharedPlace = {
   id: string;
@@ -45,12 +46,14 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
     const timer = window.setInterval(() => setTick(t => (t + 1) % 60), 180);
     return () => window.clearInterval(timer);
   }, []);
-  const frame = mood === 'celebrating' ? 6 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
+  const walk = useWalk([place.spawn.x, place.spawn.y], { minX: place.width * .08, maxX: place.width * .92, minY: place.height * .68, maxY: place.height * .9 });
+  const flip = walk.manual && walk.dir < 0;
+  const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
   return <svg className="public-place-art" viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
-    <g transform={`translate(${place.spawn.x} ${place.spawn.y})`}>
+    <g transform={`translate(${walk.pos[0]} ${walk.pos[1]})${flip ? ' scale(-1 1)' : ''}`}>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
       <g className={`public-place-avatar public-place-mood-${mood}`}>
         {personal
