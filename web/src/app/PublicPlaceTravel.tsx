@@ -93,7 +93,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
-  return <svg className="public-place-art" onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
+  return <svg className="public-place-art" data-place={place.id} onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
     {[...others].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }}>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
