@@ -205,6 +205,19 @@ Available quests also have `note` (the quest giver's one-line description) and `
 - **`POST /api/quests/forfeit`** `{ player, questId }` → `{ state }` (no penalty). Quest `status` is now `active|done|forfeited`.
 - Finishing is unchanged: `POST /api/activities/confirm` with `questIds: [id]` (a "Finish quest" button can send `summary: "Finished: <title>"`).
 
+### "Hey Dayling" wake phrase (built, untested with a real voice)
+`/voice/wake-word.js` exports `WakeWord` (see the header comment for usage). While the app is open and the player has turned on
+"Hands-free" (a tap, needed once for mic permission and audio), saying "Hey Dayling" or "Hey Pip" fires `onWake`: start the `LiveSession`
+exactly as the Talk button does. Call `wake.stop()` when a session starts and `wake.start()` when it closes. If `wake.supported` is false
+(some iOS browsers), hide the toggle. Show a small "listening for Hey Dayling" ear icon while active. It cannot work when the page is closed
+or the phone is locked: no web page can.
+
+### Phone-first layout (required)
+The app must work on a phone in portrait: room scales to the viewport (`100dvh`, safe-area insets), dock stays thumb-reachable, panels
+(quest board, journal, character sheet) become full-height sheets with the two quest-board panes stacked (list → detail), 16 px inputs so
+iOS does not zoom, tap targets ≥ 44 px. Add a web app manifest + icons + `apple-mobile-web-app-capable` so "Add to Home Screen" opens it
+full screen like an app.
+
 ### Generated souvenirs (built; use after the reward animation, never block on it)
 **`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
 → `{ state, memory }`, where `memory.souvenir` becomes
