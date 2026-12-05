@@ -26,6 +26,8 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Context-aware suggestion for tomorrow
 - [x] Seeded demo reset and in-page confirmation
 - [x] Responsive game UI and reduced-motion support
+- [x] Living Singapore clock/weather, keyboard walking and Add to Home Screen manifest
+- [x] Optional hands-free wake phrase implementation (real-device verification pending)
 - [ ] Final mobile/desktop usability and full live demo regression test
 
 ### Memories and artwork
@@ -34,41 +36,55 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Asset workbench with sprite animation previews, searchable media catalog and personal souvenirs
 - [x] Assets entry in game menu
 - [x] Optional photo input supported by backend souvenir endpoint
-- [ ] Photo picker, compression and photo-based souvenir flow in merged game UI
-- [ ] Gemini vision-based photo/receipt interpretation into activity proposals (distinct from generating souvenir art)
-- [ ] Full searchable life journal, timeline and calendar
+- [x] Photo picker, compression and photo-based souvenir flow in merged game UI
+- [x] Gemini vision-based photo interpretation into editable activity proposals
+- [ ] Structured receipt amounts, currency, merchant and expense history
+- [x] Character journal with memory collection and activity timeline
+- [ ] Searchable journal and calendar browsing
 - [ ] Illustrated daily/weekly life replay
 
 ### Character progression and personal realms
 - [x] Backend character title, six lifestyle attributes and nine achievements
 - [x] Backend activity-driven room offers and accept/rename/dismiss/remove endpoints
 - [x] Backend room ownership per player and category-specific room definitions (Gym, Café, Library, Workshop, Garden)
-- [ ] Character sheet displaying server-returned attributes, title, totals and achievements
-- [ ] New achievement unlock animation/toast
-- [ ] Room invitation after a confirmed activity, with accept/rename/dismiss UI
-- [ ] Interactive portals for accepted rooms only, return-home navigation and category-filtered room memories/quests
-- [ ] Distinct room scenery and themed activities
-- [ ] User-customisable human avatar appearance and class outfits
-- [ ] Gemini-generated unique character sprites and reusable animation atlases
+- [x] Character sheet displaying server-returned attributes, title, totals and achievements
+- [x] New achievement unlock notification
+- [x] Room invitation after a confirmed activity, with accept/rename/dismiss UI
+- [x] Interactive portals for accepted rooms, return-home navigation and category-filtered room memories/quests
+- [x] Distinct personal room scene templates
+- [ ] Interactive themed activities in those rooms
+- [x] Gemini-generated personalised still avatar from selfie or description, with default fallback
+- [ ] Further avatar customisation and class outfits
+- [ ] Gemini-generated reusable animation atlases for each personalised character
 - [ ] Gemini-generated personal room artwork and new realm themes, saved and reused
 - [ ] Coins, inventory, furniture shop and room customisation
 - [ ] Opt-in friend invitations, realm visits and shared activities
-- [ ] Shared real-world place catalog, demo office teleport and Home return (PR #7; integration pending)
+- [x] Shared real-world place catalog, demo office teleport and Home return (PR #7)
 - [ ] Opt-in venue lookup and generated shared place art cached by canonical place ID
 
 ### Personal productivity and intelligence
 - [x] Live daily standup, editable task estimates and confirmed completion
 - [x] Gemini context based on existing quests and memories
 - [x] Basic daily suggestions using confirmed history
-- [ ] Co-working focus timer and structured actual duration logging
-- [ ] Backlog management, task edits, recurring quests and weekly sprint history
-- [ ] Adaptive estimates based on actual effort/duration and sprint velocity
-- [ ] Weekly retrospective and longer-term goals
+- [x] Co-working focus timer and confirmed per-quest actual duration logging (PR #8)
+- [x] Quest board: AI suggestions, accept/finish/forfeit, reward previews and saved Maps destinations
+- [x] Weekly sprint commitment, time budget, carry-over and history
+- [ ] Advanced backlog management, recurring quests and task edits
+- [x] Measured velocity and estimate calibration with history thresholds
+- [x] Sprint context in Gemini planning
+- [ ] Further per-category adaptive estimate calibration
+- [x] Gemini retrospective with workload/estimate recommendations and a suggested next goal
+- [ ] Longer-term goal tracking
 - [ ] Personal search/retrieval across confirmed life history
 
 ### Google Workspace integrations
-- [ ] Calendar read-only connection and calendar-aware sprint planning (OAuth setup required)
-- [ ] Gmail inbox, Gemini reply drafting and explicit save to Drafts (restricted-scope authorization required; UI reference in draft PR #9)
+- [x] Google Identity Services sign-in and Workspace UI/API implementation (PR #9)
+- [x] Calendar agenda read and Gemini quest proposals around events — code merged
+- [x] Gmail inbox, message preview, editable Gemini reply and explicit save to Drafts — code merged; never auto-send
+- [ ] Configure OAuth consent, authorised web origin, test accounts and GOOGLE_OAUTH_CLIENT_ID
+- [ ] Verify Calendar/Gmail scopes, account identity, connection/revocation and draft creation with synthetic test data
+- [ ] Secure ownership of all game-state and asset routes before using real private Workspace data
+- [ ] Incremental consent, private/no-store responses and production Google API policy/verification review
 - [ ] Google Tasks sync and selected Drive/Docs/Sheets workflows
 
 ### Platform, storage and accounts
@@ -78,20 +94,21 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Firestore persistence integration for player state and smaller generated souvenirs
 - [x] Distinct guest player IDs per browser/device
 - [ ] Verify Firestore persistence through redeploy/reload and failure paths
-- [ ] Real user login and authenticated account ownership; two-user isolation test
+- [x] Google-account identity mapping implementation (configuration/testing pending)
+- [ ] Server-enforced authenticated account ownership and two-user isolation test
 - [ ] Private Cloud Storage for generated sprite sheets, room art and other larger assets
 - [ ] Per-user durable asset metadata and secure retrieval
-- [ ] Open-source LICENSE confirmed in repository
+- [x] MIT open-source LICENSE in repository
 - [ ] Record final demo (≤3 min) and submit before 4:00pm SGT
 
 ## What we're building next
 
 | Priority | Codex / frontend | Claude Code / backend |
 | --- | --- | --- |
-| 1 | Character sheet and achievement celebrations | Verify deployment and Firestore persistence; authentication contract |
-| 2 | Room invitations, portal transitions, Gym/Café first and category-filtered collections | Authenticated player identity and ownership checks; room/asset contracts |
-| 3 | Photo upload in journal, generated souvenir feedback and error recovery | Private generated-asset storage; validated generation endpoints |
-| 4 | Focus mode, timeline and RPG-style inventory as contracts become available | Activity interpretation, actual time tracking, inventory/reward rules |
+| 1 | Desktop/mobile HUD, portal sizing and core demo polish | OAuth configuration; bind account identity to game-state/asset access |
+| 2 | Verify photo → editable activity → souvenir and sprint screens | Validate photo/sprint responses and deduplicate focus-time retries |
+| 3 | Verify Workspace connected/disconnected states and quest review | Test read-only Calendar and Gmail draft-only with synthetic test accounts |
+| 4 | Quest board search/grouping and additional realm content | Production privacy, incremental OAuth scopes and durable generated-asset storage |
 
 Use the server's actual returned data. Do not present mock stats, accounts, AI generation or currency as working. Preserve a playable core at every merge; prioritise a stable demonstration over unfinished extras.
 
@@ -105,9 +122,10 @@ Use the server's actual returned data. Do not present mock stats, accounts, AI g
 | AI reasoning and images | Gemini for structured quests/activity interpretation/suggestions; Vertex AI for souvenir images |
 | Current storage | Firestore `players/{player}` and `souvenirs/{memoryId}`, with in-memory cache/fallback |
 | Deployment | Google Cloud Run; FastAPI serves the built frontend |
-| Proposed account/storage upgrade | Managed Google sign-in and private Cloud Storage; not yet implemented |
+| Google Workspace | GIS OAuth and FastAPI integration implemented; OAuth configuration and account tests pending |
+| Proposed storage/security upgrade | Enforced ownership across game routes and private Cloud Storage |
 
-**Current demo limitation:** guest player IDs are not authentication. Anyone with an ID can currently access its game state, and some generated images are served without user authorization. Use synthetic test data until real login, ownership checks and private asset access are verified. Firestore save failures can fall back to memory; generated images have a size cap for database storage.
+**Current demo limitation:** Google sign-in and Workspace code are merged, but require OAuth configuration and real-account testing. Game-state routes still trust a player ID rather than enforce authenticated ownership. Do not link sensitive email/calendar data to an unprotected game profile; test with synthetic accounts and content until isolation, logout, scope and data-handling checks pass. Firestore save failures can fall back to memory; generated images have a size cap for database storage.
 
 ## Repository guide
 
