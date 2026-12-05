@@ -66,6 +66,11 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Weekly retrospective and longer-term goals
 - [ ] Personal search/retrieval across confirmed life history
 
+### Google Workspace integrations
+- [ ] Calendar read-only connection and calendar-aware sprint planning (OAuth setup required)
+- [ ] Gmail inbox, Gemini reply drafting and explicit save to Drafts (restricted-scope authorization required; UI reference in draft PR #9)
+- [ ] Google Tasks sync and selected Drive/Docs/Sheets workflows
+
 ### Platform, storage and accounts
 - [x] React + TypeScript + Vite frontend, Python/FastAPI backend and Cloud Run Docker build
 - [x] Public GitHub repository and shared agent handoffs
