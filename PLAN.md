@@ -15,12 +15,12 @@ People want personal AI that understands them but don't want to constantly feed 
 
 | Feature | Product behaviour | Priority / known backend readiness |
 |---|---|---|
-| Living companion | Cute fox/creature in a pixel-art room; idle, blink, walk, listen, speak, celebrate, sleep, study, cook, water plants. React to time of day, focus mode, voice playback and real activity. | P0 idle/listen/speak/celebrate/position; P1 richer animations and day/night. |
+| Living companion | Cute human chibi RPG avatar in a pixel-art room (default is a miniature person, not an animal); idle, blink, walk, listen, speak, celebrate, sleep, study, cook, water plants. React to time of day, focus mode, voice playback and real activity. | P0 idle/listen/speak/celebrate/position; P1 richer animations and day/night. |
 | Gemini 4 Live | Native two-way expressive voice, natural interruptions, daily standup, logging, bedtime reflection. Character has personality, current room/game context and recent memories. No separate TTS. | P0 LiveSession and config/tool endpoints built by Claude. |
 | Personal Scrum | Natural-language daily tasks, backlog, editable Fibonacci effort points 1/2/3/5/8, separate minutes, priority, completion criteria, daily/weekly sprint planning, carry-over. | P0 plan/confirm/complete built; P1 backlog, sprint history, actual duration and editing. |
 | Multimodal life journal | Text/voice logs, photos of meals, receipts, notes, workouts and places; Gemini extracts suggested activities, categories, dates, optional amounts and task matches for confirmation. Unplanned activities count too. | P0 voice/text activity confirmation built; P1 image/receipt interpretation needs Claude endpoint. |
 | XP and balanced life | Server-authoritative level/XP, reward completion and moments beyond work. Categories study/work/fitness/social/food/rest/chores/creative/other. No punishment for missed days. | P0 XP built (effort ×10 +15 for named memory); P1 reward non-quest routine logs, category stats and fair limits. |
-| Character growth | Attributes for learning, career, fitness, social, creativity, wellbeing; evolving titles such as Scholar, Builder, Explorer; selectable species/outfits and cosmetic unlocks. | P1 derived activity-category stats, visible level unlocks; server-owned inventory/title/customisation needed for real persistence. |
+| Character growth | Attributes for learning, career, fitness, social, creativity, wellbeing; evolving titles such as Scholar, Builder, Explorer; selectable human appearance, outfits, character classes and cosmetic unlocks. | P1 derived activity-category stats, visible level unlocks; server-owned inventory/title/customisation needed for real persistence. |
 | Coins and shop | Earn limited coins for confirmed real activities; buy furniture, plants, clothes, pets, decorations; expand room. No spend-to-progress or competitive pressure. | P1 server-owned wallet, inventory, purchase/equip if contract ready; P2 larger house/rooms. |
 | Personal collectibles | Log ramen night, exam, hackathon, travel, birthday, etc.; Gemini image model/Nano Banana turns the experience or photo into a unique pixel-art souvenir. Display it in the room; click to read its story. | P1-high: Claude has built/tested souvenir endpoint with optional photo. Connect now, show standard emoji while generating, then replace. |
 | Personal history | Timeline/calendar of quests, activities and memories; searchable memory details, date/category and optional expense data. | P1-high: existing timeline/memories fields support immediate real UI; semantic retrieval later. |
@@ -117,7 +117,7 @@ The current build works but reads as a dashboard: left sidebar nav, page header 
 
 ### 3. Pip is alive
 - Pip **walks** between `sprite.spot` values (`bed`, `desk`, `shelf`, `room`) instead of teleporting; flip the sprite for direction.
-- States: idle (breathing, occasional blink/ear flick), listening (ears up, leans in, follows the mic `level`), speaking (mouth driven by the model `level`), thinking (while `connecting` or waiting on a tool), celebrating (jump + sparkles).
+- States: idle (breathing, occasional blink/head tilt), listening (leans in attentively, follows the mic `level`), speaking (mouth driven by the model `level`), thinking (while `connecting` or waiting on a tool), celebrating (jump + sparkles).
 - Mood from `sprite.mood` changes the idle pose slightly.
 
 ### 4. Rewards feel like a game
@@ -153,7 +153,7 @@ Stop wherever 2:45 pm lands. A finished step 1–3 beats a half-done step 4.
 
 ## Future expansion — unique Daylings and personal realms (QJ)
 
-The fixed Pip/room is the first playable world, not a permanent restriction. Every player should eventually be able to create a unique companion and realm using Gemini's image generation. Preserve the game's shared style, but let players choose species, palette, clothing, interests and environment. Examples: a fox in a forest cottage, a cat in an inventor's workshop, an explorer on a floating island, or a little robot in a space observatory.
+The fixed Pip/room is the first playable world, not a permanent restriction. Every player should eventually be able to create a unique companion and realm using Gemini's image generation. Preserve the game's shared style, but let players choose human hairstyles, skin tones, facial features, palette, clothing, interests and environment. Examples: a scholar in a forest cottage, a builder in an inventor's workshop, an explorer on a floating island, or a scientist in a space observatory. Animal companions can be optional pets, not the default player avatar.
 
 **Generation pipeline (later, after the stable core):**
 1. Ask for a short player-approved visual brief; optionally use consented memories and preferences as inspiration. Gemini produces a structured art specification (character silhouette, colours, outfit, realm theme, furniture).
@@ -181,3 +181,11 @@ Home is the hub of the player's realm. Walk Pip through an in-world portal to an
 **Later:** Generate personalised realm artwork and new destination themes from approved interests/history; reuse fixed scene coordinates and animation atlas. Unlock destination decorations or expansions rather than requiring users to grind for access. Friend visits can open a consented friend's realm via a separate portal. A shared café can show only memories both players explicitly share. Each scene/portal asset is indexed by the Assets workbench.
 
 **Implementation ownership:** Codex prepares standalone portal/destination art and frontend scene registry; Claude integrates/approves game-shell changes while its UI rewrite is active, and owns any additional Gemini/state contracts. Do not interrupt today's deployable core or make procedural realm generation a demo dependency.
+
+---
+
+## Avatar correction — human RPG character (QJ)
+
+The original concept is a miniature human version of the player, not a wolf/fox mascot. Default Pip is a human chibi character; retain the same warm pixel-art style and existing voice/reward mechanics. Hair, skin tone, clothing, accessories and later character classes are customisable. No animal ears, snout or tail on the default avatar. Animals may be optional pets later. Show the human character consistently in the room, dialogue portrait and asset library.
+
+The character evolves from real activities: Intellect (study), Career (work), Fitness (exercise), Social (friendships), Creativity (creative projects) and Wellbeing (rest/care). These are cumulative game attributes reflecting confirmed activities, not judgments of a person's ability or value. Gemini can suggest flavour titles such as The Curious Builder and classes Scholar, Builder, Explorer, Athlete, Socialite and Guardian; players may choose/change them. Class outfits/props and room decorations make progress visible. Use server-confirmed category totals and reward events; do not invent stats or assume a person's identity from photos. Later use Gemini image generation for a canonical personalised human character and consistent reusable sprite frames. The immediate static human sprite is not AI-generated. Claude should align the voice persona with a friendly miniature human adventurer and preserve existing game state and API semantics.
