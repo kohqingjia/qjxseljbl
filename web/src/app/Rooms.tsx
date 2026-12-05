@@ -87,7 +87,7 @@ function PortalArt({ tint }: { tint: string }) {
 
 // Anchor slots on the home room's back wall, in room units (720x440): clear of the window, frame, shelf and desk.
 // Ordered so the first ones stay clear of the character's spots and the thought bubble.
-const PORTAL_SLOTS: [number, number][] = [[271, 92], [658, 138], [381, 134], [322, 148], [466, 132]];
+const PORTAL_SLOTS: [number, number][] = [[280, 178], [346, 178], [412, 178], [672, 178], [478, 178]];
 
 /** Portals for the player's rooms. Render inside the home stage, beside the shelf souvenirs. */
 export function RoomPortals({ state }: { state: { rooms?: Room[]; sprite: unknown } }) {
