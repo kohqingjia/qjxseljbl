@@ -20,7 +20,7 @@
 @media(max-width:640px){.public-place-controls{top:4px;gap:3px}.public-place-button{padding:4px 6px}.public-place-button span{font-size:11px}.public-place-tag{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.public-place-avatar,.public-place-mood-celebrating{animation:none}}
 
-.public-visitor{transition:transform .32s linear}
+.public-visitor{transition:transform .42s linear}
 .public-visitor-walking{animation:public-visitor-step .36s steps(2,end) infinite}
 @keyframes public-visitor-step{50%{transform:translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.public-visitor{transition:none}.public-visitor-walking{animation:none}}

@@ -461,6 +461,17 @@ _presence: dict[str, dict[str, dict]] = {}
 PRESENCE_TTL = 5.0
 
 
+_visitor_ids: dict[str, str] = {}
+
+
+@router.get("/visitor/{pid}/avatar")
+def visitor_avatar(pid: str):
+    player = _visitor_ids.get(pid)
+    if not player:
+        raise HTTPException(404, "no avatar")
+    return avatar_image(player)
+
+
 class PresenceIn(BaseModel):
     player: str
     place: str = Field(max_length=60)
@@ -480,7 +491,10 @@ def presence(body: PresenceIn):
     if mine is None:
         with _lock:
             profile = _get(body.player).get("profile") or {}
-        mine = {"id": uuid.uuid5(uuid.NAMESPACE_URL, body.player).hex[:10], "name": (profile.get("name") or "Traveller")[:20], "avatarUrl": profile.get("avatarUrl")}
+        pid = uuid.uuid5(uuid.NAMESPACE_URL, body.player).hex[:10]
+        _visitor_ids[pid] = body.player
+        # Other players only ever get this opaque id: the avatar is served through it, never by player id.
+        mine = {"id": pid, "name": (profile.get("name") or "Traveller")[:20], "avatarUrl": f"/api/visitor/{pid}/avatar" if profile.get("avatarUrl") else None}
         here[body.player] = mine
     mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1, moving=body.moving, at=now)
     for key in [k for k, v in here.items() if now - v["at"] > PRESENCE_TTL]:

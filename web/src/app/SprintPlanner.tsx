@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { cohortProgress, elapsedSeconds, type SprintQuest, type SprintSummary, type SprintRetro } from './sprintMetrics';
 import './sprint-planner.css';
+import { FocusEncounter } from './LivingWorld';
 
 type SprintState = { quests: SprintQuest[]; sprite?:{name:string}; profile?:{avatarUrl?:string}; sprint?:SprintSummary };
 type Props<S extends SprintState> = {
  player:string; state:S;
  onState:(state:S)=>void; onClose:()=>void;
- onOpenQuests?:()=>void; onPlan?:()=>void;
+ onOpenQuests?:()=>void; onPlan?:()=>void; initialTab?:'plan'|'focus'|'velocity';
 };
 type Focus = {id:string;questId:string;duration:number;elapsed:number;startedAt:number|null};
 const timerKey=(player:string)=>'daylings-focus-v1:'+player;
@@ -23,8 +24,8 @@ function Pixel({kind}:{kind:'scroll'|'clock'|'check'|'book'|'close'}){
  const paths={scroll:'M3 1h11v3h-2v9H3V9H1V3h2zM5 3v8h5V3zM6 5h3v1H6zM6 8h3v1H6z',clock:'M5 1h6v2h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V5h2V3h2zM5 3v2H3v6h2v2h6v-2h2V5h-2V3zM7 5h2v3h3v2H7z',check:'M1 7h3v3h3V7h3V4h3V2h2v4h-2v3h-3v3H7v2H4v-3H1z',book:'M1 2h6v2h2V2h6v12H9v2H7v-2H1zM3 4v8h4V4zM9 4v8h4V4z',close:'M2 2h3v3h2v2h2V5h2V2h3v3h-3v2H9v2h2v2h3v3h-3v-3H9V9H7v2H5v3H2v-3h3V9h2V7H5V5H2z'};
  return <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" fillRule="evenodd" shapeRendering="crispEdges" aria-hidden="true"><path d={paths[kind]}/></svg>;
 }
-export default function SprintPlanner<S extends SprintState>({player,state,onState,onClose,onOpenQuests,onPlan}:Props<S>){
- const [tab,setTab]=useState<'plan'|'focus'|'velocity'>('plan');
+export default function SprintPlanner<S extends SprintState>({player,state,onState,onClose,onOpenQuests,onPlan,initialTab='plan'}:Props<S>){
+ const [tab,setTab]=useState<'plan'|'focus'|'velocity'>(initialTab);
  const [focus,setFocus]=useState<Focus|null>(()=>restore(player));
  const [clock,setClock]=useState(Date.now);
  const [chosen,setChosen]=useState('');
@@ -139,7 +140,7 @@ export default function SprintPlanner<S extends SprintState>({player,state,onSta
     </>:tab==='focus'?<>
      <section className="sp-paper sp-focus"><div className="sp-focus-art">{showAvatar?<img src={avatar} onError={()=>setFailedAvatar(avatar!)} alt="Your Dayling"/>:<svg viewBox="0 0 112 112" role="img" aria-label="Your Dayling"><image href="/daylings/pip-frames.svg" width="896" height="112"/></svg>}</div>
       <h3>Study or work together</h3><p>Choose a quest and spend a little focused time with {state.sprite?.name||'your Dayling'}.</p>
-      {focus?<><div className="sp-timer" role="timer" aria-label="Remaining focus time">{timeLabel(left)}</div><b>{timerQuest?.title||'Focus session'}</b><small>{left<=0?'Time is up — take a break.':running?'Focusing together':'Paused'} · {elapsedMinutes} min elapsed</small><div className="sp-cap-track"><i style={{width:Math.min(100,used/focus.duration*100)+'%'}}/></div><div className="sp-actions">{running?<button className="sp-btn" disabled={saving} onClick={pause}>Pause</button>:left>0?<button className="sp-btn" disabled={saving} onClick={resume}>Resume</button>:null}<button className="sp-btn primary" disabled={saving||used<60||!timerQuest} onClick={()=>void logFocus()}>{saving?'Saving…':'Log focus time'}</button><button className="sp-btn" disabled={saving} onClick={()=>{if(running){pause();setNotice('Paused. Tap Discard to remove this session without saving.');}else{setFocus(null);setNotice('Session discarded.');}}}>{running?'End early':'Discard'}</button></div><p className="sp-footnote">Confirmed minutes are saved to your quest and inform future estimates. No automatic completion or XP. Timer continues when you close this journal.</p></>:<><label className="sp-label">Quest<select value={currentQuest?.id||''} onChange={e=>setChosen(e.target.value)} disabled={!active.length}>{active.length?active.map(q=><option value={q.id} key={q.id}>{q.title}</option>):<option value="">No active quests</option>}</select></label><div className="sp-duration" aria-label="Focus duration">{[15,25,45].map(n=><button key={n} aria-pressed={n===duration} onClick={()=>setDuration(n)}>{n}m</button>)}</div><button className="sp-btn primary" disabled={!currentQuest||!sprint} onClick={begin}>Start focus</button></>}
+      {focus?<>{timerQuest&&timerQuest.effort>=5&&<FocusEncounter effort={timerQuest.effort} progress={used/focus.duration} running={running} finished={left<=0}/>}<div className="sp-timer" role="timer" aria-label="Remaining focus time">{timeLabel(left)}</div><b>{timerQuest?.title||'Focus session'}</b><small>{left<=0?'Time is up — take a break.':running?'Focusing together':'Paused'} · {elapsedMinutes} min elapsed</small><div className="sp-cap-track"><i style={{width:Math.min(100,used/focus.duration*100)+'%'}}/></div><div className="sp-actions">{running?<button className="sp-btn" disabled={saving} onClick={pause}>Pause</button>:left>0?<button className="sp-btn" disabled={saving} onClick={resume}>Resume</button>:null}<button className="sp-btn primary" disabled={saving||used<60||!timerQuest} onClick={()=>void logFocus()}>{saving?'Saving…':'Log focus time'}</button><button className="sp-btn" disabled={saving} onClick={()=>{if(running){pause();setNotice('Paused. Tap Discard to remove this session without saving.');}else{setFocus(null);setNotice('Session discarded.');}}}>{running?'End early':'Discard'}</button></div><p className="sp-footnote">Confirmed minutes are saved to your quest and inform future estimates. No automatic completion or XP. Timer continues when you close this journal.</p></>:<><label className="sp-label">Quest<select value={currentQuest?.id||''} onChange={e=>setChosen(e.target.value)} disabled={!active.length}>{active.length?active.map(q=><option value={q.id} key={q.id}>{q.title}</option>):<option value="">No active quests</option>}</select></label><div className="sp-duration" aria-label="Focus duration">{[15,25,45].map(n=><button key={n} aria-pressed={n===duration} onClick={()=>setDuration(n)}>{n}m</button>)}</div>{currentQuest&&currentQuest.effort>=5&&<p className="sp-footnote">A high-effort quest starts a cozy focus encounter. Defeat the slime with your focus timer; confirm real work separately.</p>}<button className="sp-btn primary" disabled={!currentQuest||!sprint} onClick={begin}>Start focus</button></>}
       
      </section>
     </>:<>

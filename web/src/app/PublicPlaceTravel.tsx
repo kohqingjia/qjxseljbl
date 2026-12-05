@@ -36,11 +36,12 @@ function ExploreIcon() {
   </svg>;
 }
 
-export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0 }: {
+export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0, shared = false }: {
   place: SharedPlace;
   avatarUrl?: string | null;
   mood?: Props['mood'];
   audioLevel?: number;
+  shared?: boolean;
 }) {
   const [tick, setTick] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -55,22 +56,28 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const me = useRef({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
   me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving };
   useEffect(() => {
+    setOthers([]);
+    if (!shared) return;
     let alive = true, busy = false;
+    let request: AbortController | null = null;
     let player = ''; try { player = localStorage.getItem('daylings-player') || ''; } catch { /* no storage */ }
     if (!player) return;
     const beat = async () => {
       if (busy || document.hidden) return;
       busy = true;
+      request = new AbortController();
       try {
-        const r = await fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, place: place.id, ...me.current }) });
+        const r = await fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, place: place.id, ...me.current }), signal: request.signal });
         const d = await r.json();
-        if (alive && r.ok && Array.isArray(d.others)) setOthers(d.others);
-      } catch { /* offline: keep the last picture */ } finally { busy = false; }
+        if (alive) setOthers(r.ok && Array.isArray(d.others) ? d.others.filter((o: Visitor) => typeof o.id === 'string' && typeof o.name === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24) : []);
+      } catch { if (alive) setOthers([]); } finally { busy = false; }
     };
+    const visibility = () => { if (document.hidden) { request?.abort(); setOthers([]); } else void beat(); };
+    document.addEventListener('visibilitychange', visibility);
     void beat();
-    const timer = window.setInterval(beat, 300);
-    return () => { alive = false; window.clearInterval(timer); };
-  }, [place.id]);
+    const timer = window.setInterval(beat, 400);
+    return () => { alive = false; request?.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', visibility); };
+  }, [place.id, shared]);
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
@@ -107,11 +114,13 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
 export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLevel }: Props) {
   const [places, setPlaces] = useState<SharedPlace[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const [shared, setShared] = useState(false);
+  const [askJoin, setAskJoin] = useState(false);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const place = places.find(p => p.id === currentId);
   async function explore() {
-    setOpen(true);
+    setAskJoin(false);setOpen(true);
     if (status === 'ready' || status === 'loading') return;
     setStatus('loading');
     try {
@@ -123,22 +132,24 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
       setStatus('ready');
     } catch { setStatus('error'); }
   }
-  function home() { setCurrentId(null); setOpen(false); }
-  function visit(id: string) { setCurrentId(id); setOpen(false); }
+  function home() { setShared(false); setAskJoin(false); setCurrentId(null); setOpen(false); }
+  function visit(id: string) { setShared(false); setAskJoin(false); setCurrentId(id); setOpen(false); }
   useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    if (!open&&!askJoin) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false);setAskJoin(false); } };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [open]);
+  }, [open,askJoin]);
   return <>
-    {place ? <PublicPlaceScene place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel}/> : children}
+    {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared}/> : children}
     <div className="public-place-controls">
       {place ? <>
         <button type="button" className="public-place-button" onClick={home} aria-label="Go back home" title="Go back home"><HomeIcon/><span>Home</span></button>
-        <span className="public-place-tag" aria-live="polite">{place.name}<small>Demo travel</small></span>
+        <span className="public-place-tag" aria-live="polite">{place.name}<small>{shared?'Shared demo':'Solo visit'}</small></span>
+        <button type="button" className="public-place-button" aria-pressed={shared} title="Shared venue presence" onClick={()=>{if(shared){setShared(false);setAskJoin(false);}else {setOpen(false);setAskJoin(v=>!v);}}}>{shared?'Leave group':'Join together'}</button>
         <button type="button" className="public-place-button" onClick={explore} aria-label="Explore places" title="Explore places"><ExploreIcon/></button>
       </> : <button type="button" className="public-place-button" onClick={explore} aria-expanded={open}><ExploreIcon/><span>Explore</span></button>}
+      {place&&askJoin&&!shared&&<section className="public-place-picker" aria-label="Share virtual venue presence"><header><strong>Join together?</strong><button type="button" aria-label="Cancel joining" onClick={()=>setAskJoin(false)}>×</button></header><p>Other demo visitors can see your display name, avatar and in-game position. No GPS. Use a demo profile without private account data.</p><button type="button" className="public-place-option" onClick={()=>{setAskJoin(false);setShared(true);}}>Share my presence</button><button type="button" className="public-place-option" onClick={()=>setAskJoin(false)}>Stay solo</button></section>}
       {open && <section className="public-place-picker" aria-label="Choose a demo destination">
         <header><strong>Places</strong><button type="button" aria-label="Close places" onClick={() => setOpen(false)}>×</button></header>
         <p>Choose a shared scene. Demo travel only.</p>
