@@ -75,6 +75,7 @@ const TICK='M12 3h2v2h-1v2h-1v2h-1v2h-1v2H7v-2H5V9H3V7h2v2h2V9h1V7h1V5h1V4h2z';
 function Portrait(){return <svg viewBox="0 0 80 80" aria-hidden="true"><image href="/daylings/pip-portrait.svg" width="80" height="80"/></svg>;}
 const LIST='M2 3h2v2H2zM6 3h8v2H6zM2 7h2v2H2zM6 7h8v2H6zM2 11h2v2H2zM6 11h8v2H6z';
 const GEM='M4 3h8v1h2v3h-1v2h-1v2h-1v2H9v1H7v-1H6v-2H5V9H4V7H3V4h1z';
+const PERSON='M6 1h4v1h1v4h-1v1H6V6H5V2h1zM3 9h10v1h1v5H2v-5h1z';
 const PLUS='M7 3h2v4h4v2H9v4H7V9H3V7h4z';
 const SHELF_SLOTS=[496,523,550,577,604];
 
@@ -270,6 +271,7 @@ export default function App(){
 
   <nav className="dock" aria-label="Game controls">
    <button className="dock-btn" aria-expanded={boardOpen} disabled={!loaded} onClick={()=>setBoardOpen(true)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
+   <button className="dock-btn" disabled={!loaded} aria-haspopup="dialog" onClick={()=>setSheetTab('character')}><Pixel d={PERSON} size={24}/><span>Stats</span></button>
    <button className="dock-btn" disabled={!memories.length} onClick={()=>setOpenMemory(memories[memories.length-1].id)}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
    {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
    {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span><HandsFreeEar control={handsFree}/></button>

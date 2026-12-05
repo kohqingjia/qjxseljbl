@@ -114,6 +114,7 @@ def _get(player_id: str) -> dict:
         _players[player_id] = stored or _new_player(player_id)
         _players[player_id].setdefault("rooms", [])
         _players[player_id].setdefault("dismissedRooms", [])
+        _starter_room(_players[player_id])
     return _players[player_id]
 
 
@@ -154,7 +155,7 @@ def _stats(state: dict) -> dict:
         ach("big_one", "Heavy Lifter", "Finish a quest worth 5 points or more", max([q["effort"] for q in done] or [0]), 5),
         ach("collector", "Collector", "Keep 5 memories", len(memories), 5),
         ach("pixel_art", "Pixel Souvenir", "Get a souvenir drawn by Gemini", generated, 1),
-        ach("new_place", "New Horizons", "Open a portal to a new room", len(state.get("rooms", [])), 1),
+        ach("new_place", "New Horizons", "Open a portal to a new room", sum(1 for r in state.get("rooms", []) if not r.get("starter")), 1),
         ach("level_3", "Growing Up", "Reach level 3", level, 3),
         ach("two_days", "Back Again", "Log something on 2 different days", len(days), 2),
     ]
@@ -250,6 +251,7 @@ def _seed_demo(state: dict) -> None:
 def reset(player: str, seed: str | None = None):
     with _lock:
         _players[player] = _new_player(player)
+        _starter_room(_players[player])
         if seed == "demo":
             _seed_demo(_players[player])
         _save(_players[player])
@@ -356,6 +358,15 @@ ROOM_TEMPLATES = {
     "workshop": {"name": "Workshop", "categories": ["work", "creative"]},
     "garden": {"name": "Garden", "categories": ["rest", "chores"]},
 }
+
+
+def _starter_room(state: dict) -> None:
+    """Every player starts with one portal already open (the Fitness Studio), so travel is there from level 1."""
+    if state.get("starterRoom") or any(r["template"] == "gym" for r in state["rooms"]):
+        return
+    t = ROOM_TEMPLATES["gym"]
+    state["rooms"].append({"id": "gym", "template": "gym", "name": t["name"], "categories": t["categories"], "createdAt": _today(), "starter": True})
+    state["starterRoom"] = True
 
 
 def _template_for(category: str) -> str | None:
