@@ -342,3 +342,13 @@ Official references:
 - https://developers.google.com/identity/protocols/oauth2/web-server
 - https://developers.google.com/workspace/workspace-api-user-data-developer-policy
 - https://developers.google.com/workspace/guides/configure-mcp-servers/
+
+---
+
+## Current integration checkpoint — Workspace implementation and verification (5 Dec 2026)
+
+QJ approved moving ahead with Google Workspace. Claude's latest handoff reports PR #9 merged and the Google sign-in, Calendar read-only, Gmail inbox/preview/reply-draft and quest-proposal implementation wired into the game. The user-facing connection is not verified until the OAuth consent configuration and web client ID are set and a real test account passes the flow. Start validation with Calendar, then Gmail draft-only. Do not treat merged code as a successful account connection.
+
+**Next actions:** QJ configures the Google OAuth consent screen, authorised web origin and approved test account(s); Claude sets `GOOGLE_OAUTH_CLIENT_ID`, verifies the deployed configuration and tests with synthetic mail/events. Before any private account data is used, enforce authenticated owner binding on game state, assets and Workspace-to-quest operations, and clear account-specific state on sign-out/account switching. The current player ID mapping is not sufficient authorization for private game data. Review scope minimisation/incremental consent, token expiry/revocation, response caching and applicable Google API data policies. No sending mail or automatic calendar mutations.
+
+**Demo status:** PR #8 sprint planner and PR #9 Workspace UI are merged. Photo analysis, personal room portals, character journal, achievements and Google Singapore shared-place travel are present in main. Keep the README progress checklist as the concise implementation/verification tracker; no claim of live Workspace access before OAuth tests.
