@@ -148,3 +148,20 @@ Do not break the working flow; ship in small PRs from fresh branches off `main`,
 Stop wherever 2:45 pm lands. A finished step 1–3 beats a half-done step 4.
 
 **Done means:** on a laptop at 1440×900 and on a phone, the first thing you see is the room, there is no page to scroll, the demo script (talk → accept quests → log activity → reward → tomorrow) can be done without leaving the room, and nothing on screen looks like a form or a dashboard.
+
+---
+
+## Future expansion — unique Daylings and personal realms (QJ)
+
+The fixed Pip/room is the first playable world, not a permanent restriction. Every player should eventually be able to create a unique companion and realm using Gemini's image generation. Preserve the game's shared style, but let players choose species, palette, clothing, interests and environment. Examples: a fox in a forest cottage, a cat in an inventor's workshop, an explorer on a floating island, or a little robot in a space observatory.
+
+**Generation pipeline (later, after the stable core):**
+1. Ask for a short player-approved visual brief; optionally use consented memories and preferences as inspiration. Gemini produces a structured art specification (character silhouette, colours, outfit, realm theme, furniture).
+2. Claude's server-side image pipeline generates a canonical character image and room art, with a fixed pixel-art grid, transparent character background and an approved reference. Separate the room into background, object sprites and interaction coordinates; never ask the generated image to define gameplay/collision logic.
+3. Generate or derive a consistent animation atlas for idle/blink/listen/speak/walk/celebrate/sleep. Use the canonical reference, fixed frame dimensions and anchor, validate transparency and alignment, and fall back to the existing frames/rig if inconsistent. Use normal rendering/animation for movement and speech; do not call an image model on every frame.
+4. Save approved assets with stable versioned IDs and reuse them; only regenerate when requested or after a milestone. Cache, limit generation rates and offer the original Pip world while the new art is being created. Never block play on a generation job.
+5. Personal memories become individual souvenirs; cosmetic milestones can add objects, outfits and room expansions. Users may opt into sharing their visual realm with friends, not their private activity history.
+
+**Asset library:** a separate Assets tab/workbench lets the team inspect the actual files shipped in the frontend build, play sprite animations, preview room/furniture references and inspect the current player's generated souvenirs. Automatically catalog media files at build; inline artwork requires an explicit exported reference. Later include each player's approved character, realm and generated furniture in the same library via a server-owned asset manifest. Keep this development/gallery screen outside the main room UI; a small Assets entry in settings is enough.
+
+**Ownership:** Codex owns visuals, preview/editor and rendering. Claude owns generation requests, storage, validation, quotas and permissions. This is an explicit later expansion, not a dependency of today's demo or a claim of working procedural realm generation.
