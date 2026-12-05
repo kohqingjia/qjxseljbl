@@ -503,6 +503,11 @@ EMOTE_TTL = 2.8
 _visitor_ids: dict[str, str] = {}
 PlaceId = Literal["demo-google-singapore", "demo-hawker-centre", "demo-marina-park"]
 Emote = Literal["wave", "cheer", "coffee"]
+import re  # noqa: E402  (kept local to the presence section)
+from typing import Any  # noqa: E402
+
+# A profile link the player typed themselves (not LinkedIn sign-in). Anything else is ignored.
+_LINKEDIN_RE = re.compile(r"https://(www\.)?linkedin\.com/in/[A-Za-z0-9\-_%]{3,100}/?")
 
 
 def _prune_presence(now: float):
@@ -536,6 +541,8 @@ class PresenceIn(BaseModel):
     moving: bool = False
     emote: Emote | None = None
     emoteNonce: str | None = Field(default=None, max_length=64)
+    emoteTo: str | None = Field(default=None, max_length=64)  # opaque visitor id of the target
+    linkedin: Any = None  # validated below; invalid values are dropped silently
 
 
 @router.post("/presence")
@@ -556,16 +563,21 @@ def presence(body: PresenceIn):
             here[body.player] = mine
         mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1,
                     moving=body.moving, at=now)
+        link = body.linkedin
+        mine["linkedin"] = link if isinstance(link, str) and _LINKEDIN_RE.fullmatch(link) else None
         if body.emote and body.emoteNonce and mine.get("emoteNonce") != body.emoteNonce:
             # Deduplicate repeated heartbeat packets. Limit rapid emote changes.
             if now >= mine.get("emoteNext", 0):
+                target = body.emoteTo if body.emoteTo in _visitor_ids and body.emoteTo != mine["id"] else None
                 mine.update(emote=body.emote, emoteNonce=body.emoteNonce, emoteUntil=now + EMOTE_TTL,
-                            emoteNext=now + 0.8)
+                            emoteNext=now + 0.8, emoteTo=target)
         others = []
         for player, visitor in here.items():
             if player == body.player:
                 continue
             public = {k: visitor[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")}
             public["emote"] = visitor.get("emote") if now < visitor.get("emoteUntil", 0) else None
+            public["emoteTo"] = visitor.get("emoteTo") if public["emote"] else None
+            public["linkedin"] = visitor.get("linkedin")
             others.append(public)
-        return {"others": others[:24]}
+        return {"you": mine["id"], "others": others[:24]}
