@@ -30,13 +30,15 @@ The teammate's machine has **no access to QJ's local key file or gcloud login**.
   model `models/gemini-4-live`). It is NOT available on Vertex AI for this project. Fallback: `gemini-3.8-live`
   (works on the key, and on Vertex in `us-central1` only). The key stays on the server: the browser talks to
   our backend over WebSocket, and the backend relays to Gemini. On Cloud Run the key comes from Secret Manager.
-- Deploy: `gcloud run deploy <service> --source . --region asia-southeast1 --allow-unauthenticated`
+- **Live URL: https://daylings-654490727807.asia-southeast1.run.app** (Cloud Run service `daylings`, same URL for every deploy). Note: Cloud Run reserves `/healthz`, so the health route is `/api/health`.
+- Deploy (Claude Code only): `gcloud run deploy daylings --source . --region asia-southeast1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest`
 
 ## The idea
 See `PLAN.md` (written by Codex from the plan agreed with QJ). _TODO: one-paragraph summary here once PLAN.md exists._
 
 ## Stack
-_TODO: decide once, then nobody changes it._
+- Backend: Python 3.12 + FastAPI, `google-genai` >= 3.2 (`v1beta`), one Cloud Run service named `daylings`.
+- Frontend: _TODO — Codex proposes in PLAN.md; must build to static files in `web/dist`._
 
 ## Who owns what
 Split by **person first**, then by agent. One owner per folder/file. Do not edit files owned by
@@ -63,7 +65,25 @@ Deploys to Cloud Run: **Claude Code only** (it holds the gcloud login).
 - If the API contract changes, update the Contract section below in the same commit.
 
 ## Contract (API routes / data shapes)
-_TODO_
+Backend is FastAPI in `server/` (owner: Claude Code). It also serves the built frontend from `web/dist`.
+
+**`GET /api/health`** → `{ "ok": true, "live_model": "gemini-4-live", "key_configured": true }`
+
+**`POST /api/live-token`** (no body) → starts one voice session
+```json
+{ "token": "auth_tokens/…", "expiresAt": "ISO time", "model": "models/gemini-4-live", "wsUrl": "wss://generativelanguage.googleapis.com/ws/…BidiGenerateContentConstrained" }
+```
+- Token is **single-use** and must open its WebSocket **within 1 minute**. Ask for a fresh one per session.
+- Browser connects to `${wsUrl}?access_token=${token}` and sends the first frame:
+  `{"setup":{"model":<model>,"generationConfig":{"responseModalities":["AUDIO"]},"inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"…"}]}}}`
+  then waits for `{"setupComplete":{}}`.
+- Mic → `{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"<base64 16-bit PCM mono>"}}}`
+- Model audio arrives in `serverContent.modelTurn.parts[].inlineData` as `audio/pcm;rate=24000` (base64).
+- Transcripts: `serverContent.inputTranscription.text` / `outputTranscription.text`. On `serverContent.interrupted: true`, stop playback and clear the audio queue. A turn ends on `serverContent.turnComplete`.
+- Errors: `429` (too many sessions from one IP), `502 {"error": "..."}` (Gemini refused), `503` (key not configured). Show the `error` text to the user.
+
+Reference implementation of the browser side (audio worklets, playback queue):
+`google-gemini/gemini-live-api-examples` → `gemini-live-ephemeral-tokens-websocket/frontend/`.
 
 ## Gemini task queue (written by Claude Code, done in Antigravity)
 Each task: goal, exact files it may touch, inputs/outputs, how to check it.
