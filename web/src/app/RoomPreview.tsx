@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AvatarSprite } from './Onboarding';
 import { RoomAmbience, WindowScene } from './WorldLayer';
 import { useAvatarUrl } from './playerStore';
-import { useWalk } from './useWalk';
+import { useWalk, tapFloor } from './useWalk';
+import { HomeDecor, type HomeGrowth } from './LivingWorld';
 
 const HOME_BOUNDS = { minX: 40, maxX: 640, minY: 205, maxY: 300 };
 
@@ -44,10 +45,10 @@ export function spotPosition(spot: string): [number, number] {
   return spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
 }
 
-export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; spot?: string; audioLevel?: number }) {
+export default function RoomPreview({ mood, spot = 'room', audioLevel = 0, growth }: { mood: SpriteMood; spot?: string; audioLevel?: number; growth?: HomeGrowth }) {
   const walk = useWalk(spotPosition(spot), HOME_BOUNDS);
   const position = walk.pos;
-  return <svg className="room-art" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip, a human chibi adventurer in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
+  return <svg className="room-art lw-walkable" onPointerDown={e=>tapFloor(e,walk,279,59,108)} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pip, a human chibi adventurer in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
       <pattern id="wall" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cad7ba"/><path d="M0 0H40M0 0V40" stroke="#b4c3a4" strokeWidth="1" opacity=".42"/><rect x="20" y="19" width="2" height="2" fill="#abbf9a" opacity=".5"/></pattern>
       <pattern id="floor" width="84" height="30" patternUnits="userSpaceOnUse"><rect width="84" height="30" fill="#dfbd91"/><path d="M0 29H84M42 0V29" stroke="#c49c71" strokeWidth="2" opacity=".65"/><path d="M7 9H28M54 19H75" stroke="#eed2ac" strokeWidth="3" opacity=".7"/></pattern>
@@ -126,7 +127,9 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
+    {growth&&<HomeDecor {...growth}/>}
     <RoomAmbience/>
+    {walk.target&&<ellipse className="lw-walk-marker" cx={walk.target[0]+59} cy={walk.target[1]+108} rx="15" ry="6" fill="none" stroke="#536e50" strokeWidth="2"/>}
     <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`, transition: walk.manual ? 'none' : undefined}}><Pip mood={mood} audioLevel={audioLevel} spot={spot} keyWalking={walk.moving} keyDir={walk.manual ? walk.dir : 0}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
