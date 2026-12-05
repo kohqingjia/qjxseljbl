@@ -31,7 +31,7 @@ function Pet({kind}:{kind:string}){
 }
 type HotspotProps={disabled?:boolean;onFocus:()=>void;onJournal:()=>void;onReflect:()=>void;onMail:()=>void;onCamera:()=>void};
 export function HomeHotspots({disabled,onFocus,onJournal,onReflect,onMail,onCamera}:HotspotProps){
- const spots=[{x:571,y:179,label:'Focus',title:'Laptop — co-working focus',action:onFocus,glyph:'▶'},{x:470,y:96,label:'Journal',title:'Shelf — memory journal',action:onJournal,glyph:'▤'},{x:124,y:264,label:'Reflect',title:'Bed — reflect on today',action:onReflect,glyph:'☾'},{x:632,y:232,label:'Mail',title:'Desk — mailbox and calendar',action:onMail,glyph:'✉'},{x:222,y:312,label:'Camera',title:'Camera — log a real-life moment',action:onCamera,glyph:'▣'}];
+ const spots=[{x:571,y:179,label:'Focus',title:'Laptop — co-working focus',action:onFocus,glyph:'▶'},{x:470,y:96,label:'Journal',title:'Shelf — memory journal',action:onJournal,glyph:'▤'},{x:124,y:264,label:'Reflect',title:'Bed — reflect on today',action:onReflect,glyph:'☾'},{x:632,y:232,label:'Mail',title:'Desk — mailbox and calendar',action:onMail,glyph:'✉'}];
  return <div className="lw-hotspots" aria-label="Interactive room objects">{spots.map(p=><button key={p.label} type="button" className="lw-hotspot" style={{left:p.x/7.2+'%',top:p.y/4.4+'%'}} aria-label={p.title} title={p.title} disabled={disabled} onClick={p.action}><span aria-hidden="true">{p.glyph}</span><b>{p.label}</b></button>)}</div>;
 }
 export function FocusEncounter({effort,progress,running,finished}:{effort:number;progress:number;running:boolean;finished:boolean}){
