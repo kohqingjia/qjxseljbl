@@ -60,12 +60,14 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Further avatar customisation and class outfits
 - [ ] Gemini-generated reusable animation atlases for each personalised character
 - [ ] Gemini-generated personal room artwork and new realm themes, saved and reused
-- [ ] Coins, inventory, furniture shop and room customisation
-- [ ] Level/theme-based decor and lifestyle pet (furniture work in progress; PR #10 reusable art)
+- [x] Unlockable furniture and a Decorate home panel (ten pieces, unlocked by quests, memories and levels)
+- [ ] Coins, inventory and a furniture shop
+- [ ] Level/theme-based decor and lifestyle pet (art exists in LivingWorld.tsx, not mounted)
 - [x] Demo shared-venue presence with other avatars and movement (in-memory, 5-second TTL; not production multiplayer)
-- [ ] Opt-in venue join/leave and polling improvements (PR #10)
+- [x] Opt-in "Share my presence" in shared venues; other players get an opaque visitor id, never the player id
 - [ ] Secure public presence identities/assets, shared storage and fixed emotes
-- [ ] Opt-in friend invitations, realm visits and shared activities
+- [x] Buddy List: friend codes, requests, accept/decline/remove and an opt-in shared level and status
+- [ ] Realm visits and shared activities
 - [x] Shared real-world place catalog, demo office teleport and Home return (PR #7)
 - [ ] Opt-in venue lookup and generated shared place art cached by canonical place ID
 
@@ -89,8 +91,9 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Google Identity Services sign-in and Workspace UI/API implementation (PR #9)
 - [x] Calendar agenda read and Gemini quest proposals around events — code merged
 - [x] Gmail inbox, message preview, editable Gemini reply and explicit save to Drafts — code merged; never auto-send
-- [ ] Configure OAuth consent, authorised web origin, test accounts and GOOGLE_OAUTH_CLIENT_ID
-- [ ] Verify Calendar/Gmail scopes, account identity, connection/revocation and draft creation with synthetic test data
+- [x] OAuth consent (External, Testing), authorised web origin, test accounts and GOOGLE_OAUTH_CLIENT_ID configured on Cloud Run
+- [x] Sign-in, Calendar agenda and Gmail inbox confirmed live with real test accounts
+- [ ] Verify quest proposals from mail/events, revocation and draft creation end to end
 - [ ] Secure ownership of all game-state and asset routes before using real private Workspace data
 - [ ] Incremental consent, private/no-store responses and production Google API policy/verification review
 - [ ] Google Tasks sync and selected Drive/Docs/Sheets workflows
@@ -101,8 +104,9 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [x] Server-side Gemini integration; short-lived Live tokens rather than a permanent browser API key
 - [x] Firestore persistence integration for player state and smaller generated souvenirs
 - [x] Distinct guest player IDs per browser/device
-- [ ] Verify Firestore persistence through redeploy/reload and failure paths
-- [x] Google-account identity mapping implementation (configuration/testing pending)
+- [x] Firestore persistence confirmed across many redeploys
+- [ ] Verify Firestore failure paths
+- [x] Google-account identity: sign in at sign-up, same world on any device; token audience checked server-side
 - [ ] Server-enforced authenticated account ownership and two-user isolation test
 - [ ] Private Cloud Storage for generated sprite sheets, room art and other larger assets
 - [ ] Per-user durable asset metadata and secure retrieval
