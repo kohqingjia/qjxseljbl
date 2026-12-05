@@ -4,6 +4,7 @@ import { RoomAmbience, WindowScene } from './WorldLayer';
 import { useAvatarUrl } from './playerStore';
 import { useWalk } from './useWalk';
 import { HomePortalArt } from './Rooms';
+import { FurnitureLayer } from './Furniture';
 
 const HOME_BOUNDS = { minX: 40, maxX: 640, minY: 205, maxY: 300 };
 
@@ -127,6 +128,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
+    <FurnitureLayer/>
     <RoomAmbience/>
     <HomePortalArt/>
     <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`, transition: walk.manual ? 'none' : undefined}}><Pip mood={mood} audioLevel={audioLevel} spot={spot} keyWalking={walk.moving} keyDir={walk.manual ? walk.dir : 0}/></g>

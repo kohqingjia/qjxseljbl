@@ -93,6 +93,9 @@ app.include_router(world_router)
 from .sprint import router as sprint_router  # noqa: E402
 
 app.include_router(sprint_router)
+from .home import router as home_router  # noqa: E402
+
+app.include_router(home_router)
 from .workspace import router as workspace_router  # noqa: E402
 
 app.include_router(workspace_router)
