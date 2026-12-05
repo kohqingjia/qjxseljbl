@@ -32,7 +32,7 @@ function Pip({ mood, audioLevel }: { mood: SpriteMood; audioLevel: number }) {
   </g>;
 }
 
-export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLevel = 0 }: { mood: SpriteMood; memoryCount: number; spot?: string; audioLevel?: number }) {
+export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLevel = 0, souvenirImage, level = 1 }: { mood: SpriteMood; memoryCount: number; spot?: string; audioLevel?: number; souvenirImage?: string; level?: number }) {
   const position = spot === 'desk' ? [448, 235] : spot === 'bed' ? [180, 232] : spot === 'shelf' ? [408, 214] : [305, 246];
   return <svg className="room-art" viewBox="0 0 720 440" role="img" aria-label="Pip the fox in a cosy pixel-art room with a sunny window, desk, books, plants and a memory shelf">
     <defs>
@@ -81,7 +81,7 @@ export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLev
       <rect x="442" y="81" width="13" height="3" fill="#e2e5b5"/><rect x="458" y="74" width="13" height="3" fill="#e6bd8f"/>
       <path d="M508 84H534V103H508Z" fill="#a96f4b"/><path d="M510 88H532V103H510Z" fill="#e5b98c"/>
       <path d="M518 84V67H522V84ZM518 76H509V70H518ZM522 72H531V66H522Z" fill="#588562"/>
-      {memoryCount > 0 ? <g className="memory-souvenir"><path d="M560 85H594V91H590V99H564V91H560Z" fill="#865f42"/><path d="M564 85H590V91H586V96H568V91H564Z" fill="#e9bc73"/><rect x="566" y="80" width="20" height="5" fill="#f5d99c"/><path d="M579 81L594 67L598 70L585 84Z" fill="#78563e"/><rect x="558" y="102" width="39" height="2" fill="#efc47b"/></g> : <g><rect x="562" y="78" width="28" height="24" fill="#d8c6a0"/><rect x="566" y="82" width="20" height="16" fill="#f5e7c5"/><path d="M571 94L576 87L581 94Z" fill="#bacba5"/></g>}
+      {souvenirImage ? <g className="memory-souvenir"><rect x="550" y="50" width="54" height="53" rx="2" fill="#f9eed5" stroke="#936b4b" strokeWidth="2"/><image href={souvenirImage} x="553" y="53" width="48" height="47" preserveAspectRatio="xMidYMid meet"/></g> : memoryCount > 0 ? <g className="memory-souvenir"><path d="M560 85H594V91H590V99H564V91H560Z" fill="#865f42"/><path d="M564 85H590V91H586V96H568V91H564Z" fill="#e9bc73"/><rect x="566" y="80" width="20" height="5" fill="#f5d99c"/><path d="M579 81L594 67L598 70L585 84Z" fill="#78563e"/><rect x="558" y="102" width="39" height="2" fill="#efc47b"/></g> : <g><rect x="562" y="78" width="28" height="24" fill="#d8c6a0"/><rect x="566" y="82" width="20" height="16" fill="#f5e7c5"/><path d="M571 94L576 87L581 94Z" fill="#bacba5"/></g>}
       <path d="M620 76H633V83H638V103H615V83H620Z" fill="#b8a5ba"/><rect x="619" y="88" width="15" height="11" fill="#d3c3d7"/><rect x="623" y="70" width="8" height="6" fill="#846a87"/>
     </g>
     {/* Bed */}
@@ -108,6 +108,8 @@ export default function RoomPreview({ mood, memoryCount, spot = 'room', audioLev
       <rect x="552" y="272" width="52" height="13" fill="#9c7755"/><rect x="548" y="268" width="60" height="10" fill="#d5ab7f"/>
       <rect x="555" y="285" width="8" height="34" fill="#8d694d"/><rect x="592" y="285" width="8" height="34" fill="#8d694d"/>
     </g>
+    {level >= 2 && <g shapeRendering="crispEdges"><rect x="288" y="156" width="75" height="48" fill="#987c56"/><rect x="293" y="161" width="65" height="38" fill="#f6e8c3"/><path d="M325 167H331V175H339V181H331V189H325V181H317V175H325Z" fill="#c59c46"/><rect x="308" y="194" width="34" height="2" fill="#a8ba8d"/></g>}
+    {level >= 3 && <g shapeRendering="crispEdges"><rect x="232" y="235" width="42" height="52" fill="#917151"/><rect x="237" y="240" width="32" height="42" fill="#ecd2a5"/><path d="M248 255H260V272H248Z" fill="#bf975e"/><path d="M254 255V243H257V255ZM254 249H246V244H254Z" fill="#648962"/></g>}
     {/* Rug and plant */}
     <g shapeRendering="crispEdges">
       <path d="M255 326H466L486 341V402H232V341Z" fill="#a8735e" opacity=".16"/>
