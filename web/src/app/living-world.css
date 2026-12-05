@@ -13,3 +13,5 @@
 
 .lw-photo-picker{padding:8px;background:#f5edda;border:2px solid #c5b998;margin-bottom:4px}.lw-photo-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.lw-photo-actions .btn{min-height:44px;flex:1;white-space:normal}.lw-photo-disclosure{display:block;font-size:11px;line-height:1.5;color:#6a705b}.lw-photo-match{margin-left:auto;max-width:140px;color:#59754e;font-size:10px;line-height:1.25}.lw-photo-picker .photo-picked img{object-fit:cover}
 @media(max-width:380px){.lw-hotspot b{display:none}.lw-hotspot span{font-size:18px}.lw-hotspot{padding:3px}.lw-photo-actions .btn{font-size:12px}.lw-photo-match{max-width:85px}}
+
+.lw-photo-review{display:grid;gap:6px;padding:9px;background:#fffaf0;border:1px solid #b0bd9f;font-size:12px;margin:8px 0}.lw-photo-review p{margin:0;font-size:13px;line-height:1.45}.lw-photo-review small{color:#65725c}.lw-photo-review .btn{min-height:44px;white-space:normal}.lw-photo-review .quest-match{font-size:12px;align-items:flex-start}.lw-photo-review .quest-match input{flex:none}
