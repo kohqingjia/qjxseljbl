@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
+import PhotoPicker from './PhotoPicker';
 import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
@@ -98,6 +99,7 @@ export default function App(){
  const [confirmReset,setConfirmReset]=useState(false);
  const [trackerOpen,setTrackerOpen]=useState(true);
  const [boardOpen,setBoardOpen]=useState(false);
+ const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
@@ -180,7 +182,7 @@ export default function App(){
  }
  function playReward(r:Reward){setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
  async function tomorrow(){const n=++suggestionSeq.current;setSuggestion(null);setSuggesting(true);try{const s=await api<Suggestion>('/api/suggestion'+query);if(n===suggestionSeq.current)setSuggestion(s);}catch(e){if(n===suggestionSeq.current)setError(errText(e));}finally{if(n===suggestionSeq.current)setSuggesting(false);}}
- async function makeSouvenir(id:string){const w=worldSeq.current;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
+ async function makeSouvenir(id:string){const w=worldSeq.current;const photo=memoryPhoto.current??undefined;memoryPhoto.current=null;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player,photo});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
  async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
  function patchQuest(i:number,patch:Partial<DraftQuest>){setPreview(p=>p?.kind==='quests'?{...p,quests:p.quests.map((q,j)=>j===i?{...q,...patch}:q)}:p);}
  function patchActivity(patch:Partial<Activity>){setPreview(p=>p?.kind==='activity'?{...p,activity:{...p.activity,...patch}}:p);}
@@ -302,6 +304,7 @@ export default function App(){
     {quests.some(q=>q.status==='active')&&<span className="label">Quests finished</span>}
     {quests.filter(q=>q.status==='active').map(q=><label key={q.id} className="quest-match"><input type="checkbox" disabled={busy} checked={preview.activity.questIds.includes(q.id)} onChange={e=>patchActivity({questIds:e.target.checked?[...preview.activity.questIds,q.id]:preview.activity.questIds.filter(id=>id!==q.id)})}/>{q.title}</label>)}
     <label htmlFor="memory-title">Memory title (optional)</label><input id="memory-title" className="field" maxLength={60} value={preview.activity.memoryTitle} disabled={busy} onChange={e=>patchActivity({memoryTitle:e.target.value})} placeholder="Ramen night"/>
+    <PhotoPicker disabled={busy} onChange={p=>{memoryPhoto.current=p;}}/>
    </div>}
    <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
   </section></div>}

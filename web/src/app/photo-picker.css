@@ -1,0 +1,7 @@
+.photo-picker{margin-top:10px}
+.photo-add{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.photo-picked{display:flex;align-items:center;gap:10px;padding:8px;border:2px solid var(--ink,#3a2e22);background:#fff}
+.photo-picked img{width:56px;height:56px;object-fit:cover;border:2px solid var(--ink,#3a2e22);flex:none}
+.photo-picked div{flex:1;min-width:0;display:grid;gap:2px;font-size:13px}
+.photo-picked small{font-size:11px;color:#6b5a48}
+.photo-error{margin:6px 0 0;font-size:12px;color:#9a2f22}
