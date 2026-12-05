@@ -124,8 +124,8 @@ export default function App(){
  // At home the camera pushes in on the shelf first; in any other scene the shelf is just a pop-up.
  function openShelf(){const id=memories[memories.length-1]?.id;if(!id)return;const away=!!document.querySelector('.room-scene,.public-place-art');const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(away||calm){setOpenMemory(id);return;}setShelfZoom(true);window.setTimeout(()=>setOpenMemory(id),520);}
  // Any memory still showing the plain emoji (for example ones that came from calendar quests) gets its own Gemini-drawn trophy, a few per visit.
- const drawn=useRef(new Set<string>());const drawing=useRef(false);
- useEffect(()=>{if(!loaded||drawing.current||drawn.current.size>=6)return;const m=[...memories].reverse().find(x=>!x.souvenir?.imageUrl&&!drawn.current.has(x.id));if(!m)return;drawn.current.add(m.id);drawing.current=true;void makeSouvenir(m.id).finally(()=>{drawing.current=false;});});
+ const drawn=useRef(new Set<string>());const drawing=useRef(false);const [,setTrophyTick]=useState(0);
+ useEffect(()=>{if(!loaded||drawing.current||drawn.current.size>=4)return;const m=[...memories].reverse().find(x=>!x.souvenir?.imageUrl&&!drawn.current.has(x.id));if(!m)return;drawn.current.add(m.id);drawing.current=true;void makeSouvenir(m.id).finally(()=>{window.setTimeout(()=>{drawing.current=false;setTrophyTick(t=>t+1);},20000);});});
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
  const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
  const [fx,setFx]=useState<{key:number;xp:number;level:number|null}|null>(null);

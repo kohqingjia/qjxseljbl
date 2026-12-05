@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import threading
+import time
 import uuid
 from typing import Literal
 
@@ -32,6 +33,7 @@ SOUVENIRS = {
 }
 LIVE_VOICE = os.environ.get("LIVE_VOICE", "Puck")
 IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "gemini-3.1-flash-lite-image")
+IMAGE_FALLBACK_MODEL = os.environ.get("IMAGE_FALLBACK_MODEL", "gemini-3.1-flash-image")
 GCP_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "gdp-event-vetasc")
 _images: dict[str, tuple[bytes, str]] = {}
 _vertex = None
@@ -520,11 +522,24 @@ def make_souvenir(memory_id: str, body: SouvenirIn):
         "No text, no letters, no people's faces, no border, and do not use magenta or pink in the object itself."
     )))
     try:
-        res = vertex().models.generate_content(
-            model=IMAGE_MODEL,
-            contents=[types.Content(role="user", parts=parts)],
-            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
-        )
+        res, last = None, None
+        # The image models have small per-minute limits: fall back to the second model, then wait once and retry.
+        for model, wait in ((IMAGE_MODEL, 0), (IMAGE_FALLBACK_MODEL, 0), (IMAGE_MODEL, 6), (IMAGE_FALLBACK_MODEL, 0)):
+            try:
+                if wait:
+                    time.sleep(wait)
+                res = vertex().models.generate_content(
+                    model=model,
+                    contents=[types.Content(role="user", parts=parts)],
+                    config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+                )
+                break
+            except Exception as exc:
+                last = exc
+                if "429" not in str(exc) and "RESOURCE_EXHAUSTED" not in str(exc):
+                    raise
+        if res is None:
+            raise last
         img = next(p.inline_data for p in res.candidates[0].content.parts if p.inline_data)
         data, mime = _square_cutout(img.data), "image/png"
     except Exception as exc:
