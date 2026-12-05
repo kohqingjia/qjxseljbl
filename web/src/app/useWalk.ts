@@ -1,70 +1,79 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
-// Arrow keys / WASD move the character around the floor. Keys are ignored while the player is
-// typing or a panel is open, so text fields and dialogs keep working normally.
 const KEYS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0],
-  ArrowRight: [1, 0], d: [1, 0], D: [1, 0],
-  ArrowUp: [0, -1], w: [0, -1], W: [0, -1],
-  ArrowDown: [0, 1], s: [0, 1], S: [0, 1],
+ ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0],
+ ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1]
 };
-export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
+export type Bounds = {minX:number;maxX:number;minY:number;maxY:number};
+type Point=[number,number];
+function busy(){
+ const el=document.activeElement as HTMLElement|null;
+ return !!(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable))||!!document.querySelector('[role="dialog"],[aria-modal="true"]');
+}
+function clamp(p:Point,b:Bounds):Point{return [Math.max(b.minX,Math.min(b.maxX,p[0])),Math.max(b.minY,Math.min(b.maxY,p[1]))];}
 
-function busy(): boolean {
-  const el = document.activeElement as HTMLElement | null;
-  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return true;
-  return !!document.querySelector('[role="dialog"],[aria-modal="true"]');
+/** Bounded, interruptible keyboard and point-to-point floor movement. No physics/collision engine. */
+export function useWalk(home:Point,bounds:Bounds,speed=150){
+ const [pos,setPos]=useState<Point>(home),[moving,setMoving]=useState(false),[dir,setDir]=useState(1),[manual,setManual]=useState(false),[target,setTarget]=useState<Point|null>(null);
+ const position=useRef<Point>(home),goal=useRef<Point|null>(null),held=useRef(new Set<string>()),kick=useRef<()=>void>(()=>{});
+ const movingRef=useRef(false);
+ function movingTo(value:boolean){if(movingRef.current!==value){movingRef.current=value;setMoving(value);}}
+ useEffect(()=>{goal.current=null;held.current.clear();setTarget(null);position.current=home;setPos(home);setManual(false);movingTo(false);},[home[0],home[1]]);
+ useEffect(()=>{
+  let raf=0,last=0;
+  const clearGoal=()=>{goal.current=null;setTarget(null);};
+  const wake=()=>{if(!raf){last=0;raf=requestAnimationFrame(step);}};
+  kick.current=wake;
+  function step(t:number){
+   const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;
+   if(busy()){held.current.clear();clearGoal();}
+   let dx=0,dy=0;
+   held.current.forEach(k=>{dx+=KEYS[k][0];dy+=KEYS[k][1];});
+   dx=Math.sign(dx);dy=Math.sign(dy);
+   const [x,y]=position.current;
+   let next:Point=[x,y];
+   if(dx||dy){
+    const n=dx&&dy?Math.SQRT1_2:1;
+    next=clamp([x+dx*n*speed*dt,y+dy*n*speed*.7*dt],bounds);
+   }else if(goal.current){
+    const gx=goal.current[0]-x,gy=(goal.current[1]-y)/.7,dist=Math.hypot(gx,gy);
+    const travel=speed*dt;
+    if(dist<=travel){next=goal.current;clearGoal();}
+    else next=clamp([x+gx/dist*travel,y+gy/dist*travel*.7],bounds);
+   }
+   const changed=next[0]!==x||next[1]!==y;
+   if(changed){position.current=next;setPos(next);setManual(true);if(Math.abs(next[0]-x)>.01)setDir(next[0]>x?1:-1);}
+   movingTo(changed&&(!!goal.current||!!held.current.size));
+   raf=held.current.size||goal.current?requestAnimationFrame(step):0;
+   if(!raf)movingTo(false);
+  }
+  const down=(e:KeyboardEvent)=>{
+   if(!KEYS[e.key]||e.metaKey||e.ctrlKey||e.altKey||busy())return;
+   e.preventDefault();clearGoal();held.current.add(e.key);wake();
+  };
+  const up=(e:KeyboardEvent)=>{held.current.delete(e.key);};
+  const clear=()=>{held.current.clear();clearGoal();movingTo(false);};
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);
+  return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);cancelAnimationFrame(raf);kick.current=()=>{};};
+ },[bounds.minX,bounds.maxX,bounds.minY,bounds.maxY,speed]);
+ function moveTo(point:Point){
+  if(busy()||!point.every(Number.isFinite))return;
+  const p=clamp(point,bounds);held.current.clear();setManual(true);
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){goal.current=null;setTarget(null);position.current=p;setPos(p);movingTo(false);return;}
+  goal.current=p;setTarget(p);kick.current();
+ }
+ return {pos,moving,dir,manual,target,moveTo};
 }
 
-/** `home` is where the game wants the character; walking moves away from it until `home` changes. */
-export function useWalk(home: [number, number], bounds: Bounds, speed = 150) {
-  const [pos, setPos] = useState<[number, number]>(home);
-  const [moving, setMoving] = useState(false);
-  const [dir, setDir] = useState(1);
-  const [manual, setManual] = useState(false);
-  const held = useRef(new Set<string>());
-  const posRef = useRef(pos);
-  posRef.current = pos;
-
-  useEffect(() => { setPos(home); setManual(false); }, [home[0], home[1]]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    let raf = 0, last = 0, wasMoving = false;
-    const down = (e: KeyboardEvent) => {
-      if (!KEYS[e.key] || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
-      e.preventDefault();
-      held.current.add(e.key);
-      if (!raf) { last = 0; raf = requestAnimationFrame(step); }
-    };
-    const up = (e: KeyboardEvent) => { held.current.delete(e.key); };
-    const clear = () => held.current.clear();
-    const step = (t: number) => {
-      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
-      last = t;
-      let dx = 0, dy = 0;
-      if (!busy()) held.current.forEach(k => { dx += KEYS[k][0]; dy += KEYS[k][1]; }); else held.current.clear();
-      dx = Math.sign(dx); dy = Math.sign(dy);
-      const go = dx !== 0 || dy !== 0;
-      if (go) {
-        const n = dx && dy ? Math.SQRT1_2 : 1;
-        const [x, y] = posRef.current;
-        const next: [number, number] = [
-          Math.max(bounds.minX, Math.min(bounds.maxX, x + dx * n * speed * dt)),
-          Math.max(bounds.minY, Math.min(bounds.maxY, y + dy * n * speed * 0.7 * dt)),
-        ];
-        posRef.current = next;
-        setPos(next); setManual(true);
-        if (dx) setDir(dx);
-      }
-      if (go !== wasMoving) { wasMoving = go; setMoving(go); }
-      raf = held.current.size ? requestAnimationFrame(step) : 0;
-      if (!raf && wasMoving) { wasMoving = false; setMoving(false); }
-    };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', clear);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', clear); cancelAnimationFrame(raf); };
-  }, [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, speed]);
-
-  return { pos, moving, dir, manual };
+/** Convert pointer coordinates to scene units. Ignore the wall and non-primary gestures.
+ * Offsets describe the actual sprite foot anchor relative to the movement coordinates. */
+export function tapFloor(e:PointerEvent<SVGSVGElement>,walk:ReturnType<typeof useWalk>,minFloorY:number,offsetX=0,offsetY=0){
+ if(!e.isPrimary||e.button!==0)return;
+ const svg=e.currentTarget,ctm=svg.getScreenCTM();if(!ctm)return;
+ try{
+  const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
+  const world=p.matrixTransform(ctm.inverse());
+  if(world.y<minFloorY||world.y>svg.viewBox.baseVal.height||world.x<0||world.x>svg.viewBox.baseVal.width)return;
+  walk.moveTo([world.x-offsetX,world.y-offsetY]);
+ }catch{/* A temporarily hidden stage has no invertible screen matrix. */}
 }
