@@ -18,7 +18,7 @@ const FOCI: { key: Focus; label: string; room: string; icon: string }[] = [
   { key: 'work', label: 'Work', room: "Builder's Studio", icon: 'M2 3h12v8H2zM4 5v4h8V5zM1 12h14v2H1z' },
   { key: 'rest', label: 'Rest', room: 'Garden Room', icon: 'M7 2h4v1H9v1H8v2H7v3h1v2h1v1h2v1h3v1h-1v1H7v-1H5v-1H4v-2H3V6h1V4h1V3h2z' },
 ];
-const DRAWING_LINES = ['Drawing you… hold still, this takes about fifteen seconds.', 'Sketching your outline, pixel by pixel…', 'Choosing your colours…', 'Adding the tiny details…'];
+const DRAWING_LINES = ['Gemini is drawing your full-body character…', 'Sketching your outline, pixel by pixel…', 'Choosing your colours…', 'Adding the tiny details…'];
 const PLAYER_KEY = 'daylings-player';
 
 const Pixel = ({ d, size = 16 }: { d: string; size?: number }) => <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg>;
@@ -48,23 +48,27 @@ function useTyped(text: string) {
   return text.slice(0, n);
 }
 
-export default function Onboarding<S extends { profile?: Profile }>({ player, onDone }: { player: string; onDone: (state: S) => void }) {
-  const [step, setStep] = useState<Step>('name');
+export default function Onboarding<S extends { profile?: Profile }>({ player, onDone, redrawState }: { player: string; onDone: (state: S) => void; redrawState?: S }) {
+  const [step, setStep] = useState<Step>(redrawState?'look':'name');
   const google = useGoogle();
   const [name, setName] = useState(() => (google.account?.name || '').slice(0, 20));
   const [focus, setFocus] = useState<Focus | null>(null);
-  const [mode, setMode] = useState<'camera' | 'describe'>('camera');
+  const [mode, setMode] = useState<'camera' | 'describe' | 'gallery'>('gallery');
   const [look, setLook] = useState('');
   const [cam, setCam] = useState<Cam>('starting');
   const [camTry, setCamTry] = useState(0);
   const [shot, setShot] = useState<Shot | null>(null);
+  const [uploading,setUploading]=useState(false);
+  const [uploadShot,setUploadShot]=useState<Shot|null>(null);
+  const uploadSeq=useRef(0);
+  const uploadInput=useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [drawError, setDrawError] = useState('');
-  const [result, setResult] = useState<S | null>(null);
+  const [result, setResult] = useState<S | null>(redrawState??null);
   const [imgBroken, setImgBroken] = useState(false);
   const [lineIndex, setLineIndex] = useState(0);
   const [quick, setQuick] = useState(false);
-  const created = useRef<S | null>(null);
+  const created = useRef<S | null>(redrawState??null);
   const busy = useRef(false);
   const alive = useRef(true);
   const root = useRef<HTMLDivElement>(null);
@@ -113,9 +117,11 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
 
   function back() {
     if (busy.current) return;
+    uploadSeq.current++;setUploading(false);setUploadShot(null);
     setError('');
+    if (redrawState && step==='look') { onDone(created.current??redrawState); return; }
     if (step === 'focus') setStep('name');
-    else if (step === 'look') { if (mode === 'describe') setMode('camera'); else if (!created.current) setStep('focus'); else setStep('reveal'); }
+    else if (step === 'look') { if (mode !== 'gallery') setMode('gallery'); else if (!created.current) setStep('focus'); else setStep('reveal'); }
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back(); };
@@ -175,9 +181,31 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
     void submit({ photo }, 'look');
   }
 
+  async function choosePhoto(file?:File) {
+    if(!file||busy.current)return;
+    const mine=++uploadSeq.current;
+    setUploading(true);setUploadShot(null);setError('');
+    try {
+      if(!file.type.startsWith('image/')||file.size>20*1024*1024)throw new Error('Choose an image smaller than 20 MB.');
+      const bitmap=await createImageBitmap(file);
+      try {
+        const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Could not prepare this photo.');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const photo=canvas.toDataURL('image/jpeg',.85);
+        const levels=[40,22,12].map(n=>{const c=document.createElement('canvas');c.width=n;c.height=Math.max(1,Math.round(n*canvas.height/canvas.width));c.getContext('2d')?.drawImage(canvas,0,0,c.width,c.height);return c.toDataURL('image/png');});
+        if(alive.current&&mine===uploadSeq.current)setUploadShot({photo,levels});
+      }finally{bitmap.close();}
+    }catch(e){if(alive.current&&mine===uploadSeq.current)setError(errText(e));}
+    finally{if(alive.current&&mine===uploadSeq.current)setUploading(false);}
+  }
+  function submitUpload(){if(!uploadShot||uploading||busy.current)return;setShot(uploadShot);void submit({photo:uploadShot.photo},'look');}
+
   function submitName(e: FormEvent) { e.preventDefault(); if (!name.trim()) return; setError(''); setStep('focus'); }
   function submitLook(e: FormEvent) { e.preventDefault(); if (!look.trim()) return; setShot(null); void submit({ look: look.trim() }, 'look'); }
-  function retry() { setError(''); setMode(shot ? 'camera' : 'describe'); setCamTry(n => n + 1); setStep('look'); }
+  function retry() { setError(''); setMode(shot ? 'gallery' : 'describe'); setCamTry(n => n + 1); setStep('look'); }
 
   const avatarUrl = result?.profile?.avatarUrl;
   const drawn = step === 'reveal' && !!avatarUrl && !drawError && !imgBroken;
@@ -185,15 +213,15 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
   const line =
     step === 'name' ? "Oh, hello! I'm Pip. What should I call you?"
     : step === 'focus' ? 'Lovely to meet you, ' + shownName + '. What matters most to you right now?'
-    : step === 'look' ? (mode === 'describe' ? "Tell me what you look like and I'll draw from that." : created.current ? "Let's try once more. Let me see you." : 'Let me see you, so I can draw you into our world.')
+    : step === 'look' ? (mode==='gallery'?'Choose a photo and Gemini will draw your full-body pixel character.':mode === 'describe' ? "Tell me what you look like and I'll draw from that." : created.current ? "Let's try once more. Let me see you." : 'Let me see you, so I can draw you into our world.')
     : step === 'drawing' ? (quick ? 'Opening the door to your room…' : DRAWING_LINES[lineIndex])
     : drawn ? 'There you are! Is that you?'
-    : "I couldn't draw you this time. You'll start as the default character.";
+    : redrawState ? "The new drawing was not ready. Your previous character is kept." : "I couldn't draw you this time. You'll start as the default character.";
   const typedLine = useTyped(line);
   const stepNumber = step === 'name' ? 1 : step === 'focus' ? 2 : step === 'look' ? 3 : 4;
-  const camTrouble = cam === 'denied' ? 'The camera is blocked for this page. Describe yourself instead, or skip.' : cam === 'unavailable' ? 'No camera could be opened on this device. Describe yourself instead, or skip.' : '';
+  const camTrouble = cam === 'denied' ? 'The camera is blocked for this page. Upload a photo, describe yourself, or skip.' : cam === 'unavailable' ? 'No camera could be opened on this device. Upload a photo, describe yourself, or skip.' : '';
 
-  return <div className="ob" ref={root} role="dialog" aria-modal="true" aria-label="Create your character">
+  return <div className="ob" ref={root} role="dialog" aria-modal="true" aria-label={redrawState?"Redraw your character":"Create your character"}>
     <div className="ob-col">
       <ol className="ob-steps" aria-label={'Step ' + stepNumber + ' of 4'}>{[1, 2, 3, 4].map(n => <li key={n} className={n === stepNumber ? 'on' : n < stepNumber ? 'past' : ''} />)}</ol>
 
@@ -228,6 +256,25 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
         <div className="ob-actions"><button className="btn" onClick={back}>Back</button></div>
       </div>}
 
+      {step === 'look' && mode === 'gallery' && <div className="ob-body">
+        <input type="file" accept="image/*" hidden ref={uploadInput} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void choosePhoto(file);}}/>
+        <div className="ob-frame ob-gallery">
+          {uploadShot?<img className="ob-upload-preview" src={uploadShot.photo} alt="Your selected reference photo"/>:<p className="ob-frame-note">{uploading?'Preparing your photo…':'Choose a selfie or a full-body photo. Gemini will draw the whole character, including legs and shoes.'}</p>}
+          <i className="c1"/><i className="c2"/><i className="c3"/><i className="c4"/>
+        </div>
+        <div className="ob-upload-actions">
+          <button type="button" className="btn" disabled={uploading} onClick={()=>uploadInput.current?.click()}>{uploadShot?'Choose another photo':'Upload your photo'}</button>
+          <button type="button" className="btn primary" disabled={!uploadShot||uploading} onClick={submitUpload}>Draw me with Gemini</button>
+        </div>
+        <p className="ob-privacy">Your chosen photo is sent to Gemini only when you select Draw me. The original is not stored by Daylings.</p>
+        <div className="ob-actions">
+          <button className="btn" disabled={uploading} onClick={back}>{redrawState?'Cancel':'Back'}</button>
+          <button className="btn" disabled={uploading} onClick={()=>{setError('');setMode('camera');}}>Use camera</button>
+          <button className="btn" disabled={uploading} onClick={()=>{setError('');setMode('describe');}}>Describe myself</button>
+          {!redrawState&&<button className="ob-link" disabled={uploading} onClick={()=>void submit({},'look')}>Skip</button>}
+        </div>
+      </div>}
+
       {step === 'look' && mode === 'camera' && <div className="ob-body">
         <div className="ob-frame">
           <video ref={video} className={cam === 'live' ? 'live' : ''} autoPlay playsInline muted aria-label="Camera preview" />
@@ -250,14 +297,14 @@ export default function Onboarding<S extends { profile?: Profile }>({ player, on
         <label className="ob-label" htmlFor="ob-look">What do you look like?</label>
         <input id="ob-look" className="field ob-input" autoFocus maxLength={160} placeholder="short black hair, glasses, green hoodie" value={look} onChange={e => setLook(e.target.value)} />
         <div className="ob-actions">
-          <button type="button" className="btn" onClick={back}>Use the camera</button>
+          <button type="button" className="btn" onClick={()=>{setError('');setMode('gallery');}}>Upload photo instead</button>
           <button type="button" className="ob-link" onClick={() => void submit({}, 'look')}>Skip</button>
           <button className="btn primary" disabled={!look.trim()}>Draw me</button>
         </div>
       </form>}
 
       {step === 'drawing' && <div className="ob-body">
-        <div className={'ob-frame drawing' + (quick ? ' quick' : '')}>
+        <div className={'ob-frame drawing' + (quick ? ' quick' : '') + (mode==='gallery'?' ob-unmirrored':'')}>
           {!quick && shot && <><img className="shot" src={shot.photo} alt="" />{shot.levels.map((src, i) => <img key={i} className={'px px' + i} src={src} alt="" />)}</>}
           {!quick && !shot && <p className="ob-frame-note quote">{look.trim()}</p>}
           {!quick && <><span className="ob-lines" /><span className="ob-scan" /></>}
