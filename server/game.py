@@ -348,7 +348,13 @@ def confirm_activity(body: ConfirmActivity):
             "levelAfter": sprite["level"],
             "levelUp": sprite["level"] > before,
         }
-        offer = _room_offer(state, _clean_category(body.category)) if (done or memory) else None
+        offer = None
+        if done or memory:
+            # The room for this moment's own category first, then for any quest it finished (a typed log often has no category).
+            for cat in [_clean_category(body.category), *[q["category"] for q in done]]:
+                offer = _room_offer(state, cat)
+                if offer:
+                    break
         _save(state)
         return {"state": _public(state), "reward": reward, "duplicate": False, "roomOffer": offer}
 
