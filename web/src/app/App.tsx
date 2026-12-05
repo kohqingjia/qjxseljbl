@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
+import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
 import { WorldClock, WorldSync } from './WorldLayer';
 import type { Profile, World } from './playerStore';
@@ -194,14 +195,14 @@ export default function App(){
    ?<img key={m.souvenir.imageUrl} className="souvenir-img" src={m.souvenir.imageUrl} alt="" draggable={false} onError={()=>setBrokenArt(b=>({...b,[m.id]:true}))}/>
    :<span className={big?'souvenir-emoji big':'souvenir-emoji'} aria-hidden="true">{m.souvenir.emoji}</span>;
  return <div className="game">
-  <div className="stage">
+  <div className="stage"><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
    <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel}/>
    {shelf.map((m,i)=><button key={m.id} className={'souvenir'+(m.id===freshMemory?' drop':'')} style={{left:SHELF_SLOTS[i]/7.2+'%'}} aria-label={'Memory: '+m.title} title={m.title} onClick={()=>setOpenMemory(m.id)}>{art(m)}</button>)}
    {(suggesting||suggestion)&&<div className="thought" role="status" style={{left:(pipAt[0]+48)/7.2+'%',top:(pipAt[1]-34)/4.4+'%'}}>
      {suggesting?<p className="thought-dots">…</p>:<><p><b>Tomorrow:</b> {suggestion?.suggestion}</p>{suggestion?.reason&&<small>{suggestion.reason}</small>}</>}
      <button className="thought-close" aria-label="Dismiss thought" onClick={()=>{suggestionSeq.current++;setSuggesting(false);setSuggestion(null);}}><Pixel d={CROSS} size={12}/></button>
    </div>}
-  </div>
+  </PublicPlaceTravel></div>
 
   <WorldSync world={state.world} profile={state.profile}/>
   <div className="hud hud-tl panel">
