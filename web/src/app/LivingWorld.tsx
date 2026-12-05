@@ -40,7 +40,7 @@ export function FocusEncounter({effort,progress,running,finished}:{effort:number
  <ellipse cx="50" cy="65" rx="36" ry="5" fill="#536744" opacity=".22"/>
  <g className="lw-slime"><path d="M24 12h10V6h32v6h10v12h10v12h8v22H6V36h8V24h10z" fill="#455e46"/><path d="M27 17h11v-6h24v6h11v12h9v11h7v13H11V40h8V29h8z" fill={finished?'#dfbd69':'#a6bf85'}/><path d="M26 20h14v7H26zM21 32h8v5h-8z" fill="#dce5b8"/><rect x="33" y="34" width="8" height="10" fill="#455e46"/><rect x="61" y="34" width="8" height="10" fill="#455e46"/><path d={finished?'M43 45h15v3h-3v3h-9v-3h-3z':'M45 47h11v4H45z'} fill="#455e46"/></g>
  {running&&<g className="lw-spark" fill="#e9b23c"><path d="M10 8h4v8h8v4h-8v8h-4v-8H2v-4h8z"/><path d="M88 4h3v6h6v3h-6v6h-3v-6h-6v-3h6z"/></g>}
- </svg><strong>{finished?'Focus challenge cleared':'Tangled-task slime · '+effort+' SP'}</strong><div className="lw-hp"><i style={{width:remaining+'%'}}/></div><small>{finished?'Log your time, then confirm the quest separately.':'Focus HP '+remaining+'% · based on timer progress'}</small></div>;
+ </svg><strong>{finished?'Focus challenge cleared':'Tangled-task slime · '+effort+' EP'}</strong><div className="lw-hp"><i style={{width:remaining+'%'}}/></div><small>{finished?'Log your time, then confirm the quest separately.':'Focus HP '+remaining+'% · based on timer progress'}</small></div>;
 }
 export function RewardChest({xp,stamp}:{xp:number;stamp:number}){
  const [visible,setVisible]=useState(false);
