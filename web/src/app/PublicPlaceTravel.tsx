@@ -26,6 +26,13 @@ type Props = {
 type Emote = 'wave'|'cheer'|'coffee';
 type EmoteEvent = {kind:Emote;id:string;to?:string};
 type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean; emote?:Emote|null; emoteTo?:string|null; linkedin?:string|null };
+// Built-in hosts for the Google Singapore scene. Client-only: their ids must never be sent to the server.
+const NPC_PLACE = 'demo-google-singapore';
+const isNpc = (id?: string | null) => !!id && id.startsWith('npc-');
+const NPCS: Visitor[] = [
+  { id: 'npc-qj', name: 'QJ', x: 572, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/kohqingjia' },
+  { id: 'npc-edsel', name: 'Edsel', x: 640, y: 372, dir: -1, moving: false, linkedin: 'https://www.linkedin.com/in/edseltan' },
+];
 const EMOTES: {kind:Emote;label:string}[] = [{kind:'wave',label:'Wave'},{kind:'cheer',label:'Cheer'},{kind:'coffee',label:'Coffee'}];
 function EmoteIcon({kind}:{kind:Emote}){
  return <svg viewBox="0 0 24 24" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
@@ -80,7 +87,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const svgRef = useRef<SVGSVGElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const me = useRef<{x:number;y:number;dir:number;moving:boolean;emote?:Emote;emoteNonce?:string;emoteTo?:string;linkedin?:string}>({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
-  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving, emote:emote?.kind, emoteNonce:emote?.id, emoteTo:emote?.to, linkedin:validLinkedin(linkedin)?linkedin:undefined };
+  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving, emote:emote?.kind, emoteNonce:emote?.id, emoteTo:isNpc(emote?.to)?undefined:emote?.to, linkedin:validLinkedin(linkedin)?linkedin:undefined };
   useEffect(() => {
     setOthers([]); setMenuId(null);
     if (!shared) return;
@@ -96,7 +103,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
         const r = await fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, place: place.id, ...me.current }), signal: request.signal });
         const d = await r.json();
         if (alive && r.ok && typeof d.you === 'string') setYou(d.you);
-        if (alive) setOthers(r.ok && Array.isArray(d.others) ? d.others.filter((o: Visitor) => typeof o.id === 'string' && typeof o.name === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24) : []);
+        if (alive) setOthers(r.ok && Array.isArray(d.others) ? d.others.filter((o: Visitor) => typeof o.id === 'string' && !isNpc(o.id) && typeof o.name === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24) : []);
       } catch { if (alive) setOthers([]); } finally { busy = false; }
     };
     const visibility = () => { if (document.hidden) { request?.abort(); setOthers([]); } else void beat(); };
@@ -108,7 +115,13 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   // Targeted emote aimed at me: at most one reply bubble, above the sender, gone when their emote expires.
   const incoming = you ? others.find(o => o.emoteTo === you && EMOTES.some(e => e.kind === o.emote)) : undefined;
   useEffect(() => { if (dismissed && incoming?.id !== dismissed) setDismissed(null); }, [dismissed, incoming?.id]);
-  const menuFor = menuId ? others.find(o => o.id === menuId) : undefined;
+  // NPC hosts answer a targeted emote locally: same emote back after a beat, shown for ~3 s.
+  const [npcEmote, setNpcEmote] = useState<{id:string;kind:Emote}|null>(null);
+  const npcTimers = useRef<number[]>([]);
+  useEffect(() => () => { npcTimers.current.forEach(t => window.clearTimeout(t)); }, []);
+  useEffect(() => { if (!shared) { npcTimers.current.forEach(t => window.clearTimeout(t)); npcTimers.current = []; setNpcEmote(null); } }, [shared]);
+  const visible = shared && place.id === NPC_PLACE ? [...NPCS.map(n => npcEmote?.id === n.id ? { ...n, emote: npcEmote.kind } : n), ...others] : others;
+  const menuFor = menuId ? visible.find(o => o.id === menuId) : undefined;
   useEffect(() => {
     if (!menuId) return;
     const down = (e: PointerEvent) => { const t = e.target as Element | null; if (!t?.closest?.('.venue-social,.public-visitor')) setMenuId(null); };
@@ -122,7 +135,16 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
     const x = m.a * o.x + m.e - r.left, y = m.d * (o.y - place.avatarHeight - 22) + m.f - r.top;
     return { left: Math.min(Math.max(x, half), Math.max(half, r.width - half)), top: Math.max(y, 54) };
   };
-  const send = (kind: Emote, to: string) => { onEmote?.(kind, to); setMenuId(null); };
+  const send = (kind: Emote, to: string) => {
+    setMenuId(null);
+    if (!isNpc(to)) { onEmote?.(kind, to); return; }
+    onEmote?.(kind);
+    npcTimers.current.forEach(t => window.clearTimeout(t));
+    npcTimers.current = [
+      window.setTimeout(() => setNpcEmote({ id: to, kind }), 900),
+      window.setTimeout(() => setNpcEmote(null), 3900),
+    ];
+  };
   const reply = incoming && incoming.id !== dismissed && incoming.id !== menuId ? incoming : undefined;
   const menuAt = menuFor ? anchor(menuFor, 118) : null, replyAt = reply ? anchor(reply, 96) : null;
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
@@ -130,7 +152,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
   return <><svg ref={svgRef} className="public-place-art" data-place={place.id} onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
-    {[...others].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }} role="button" tabIndex={0} aria-label={`Interact with ${o.name}`}
+    {[...visible].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }} role="button" tabIndex={0} aria-label={`Interact with ${o.name}`}
       onPointerDown={e => { e.stopPropagation(); setMenuId(id => id === o.id ? null : o.id); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuId(o.id); } }}>
       <rect x={-size * .32} y={-size - 20} width={size * .64} height={size + 24} fill="transparent"/>
@@ -138,7 +160,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
       <g transform={o.dir < 0 ? 'scale(-1 1)' : undefined} className={o.moving ? 'public-visitor-walking' : undefined}>
         {o.avatarUrl
           ? <image href={o.avatarUrl} x={-size / 2} y={-size} width={size} height={size} preserveAspectRatio="xMidYMax meet" style={{ imageRendering: 'pixelated' }}/>
-          : <svg x={-size / 2} y={-size} width={size} height={size} viewBox={`${(o.moving ? 4 + tick % 2 : 0) * 112} 0 112 112`} overflow="hidden"><image href="/daylings/pip-frames.svg" width="896" height="112"/></svg>}
+          : <svg x={-size / 2} y={-size} width={size} height={size} viewBox={`${(o.moving ? 4 + tick % 2 : isNpc(o.id) && tick % 24 === (o.id === 'npc-qj' ? 9 : 17) ? 1 : 0) * 112} 0 112 112`} overflow="hidden"><image href="/daylings/pip-frames.svg" width="896" height="112"/></svg>}
       </g>
       <g transform={`translate(0 ${-size - 8})`}>
         <rect x={-o.name.length * 3.6 - 6} y={-11} width={o.name.length * 7.2 + 12} height={15} fill="#fbefcf" stroke="#3a2e22" strokeWidth="2"/>
