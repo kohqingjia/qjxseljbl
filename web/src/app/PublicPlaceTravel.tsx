@@ -135,18 +135,18 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
   function home() { setShared(false); setAskJoin(false); setCurrentId(null); setOpen(false); }
   function visit(id: string) { setShared(false); setAskJoin(false); setCurrentId(id); setOpen(false); }
   useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    if (!open&&!askJoin) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false);setAskJoin(false); } };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [open]);
+  }, [open,askJoin]);
   return <>
     {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared}/> : children}
     <div className="public-place-controls">
       {place ? <>
         <button type="button" className="public-place-button" onClick={home} aria-label="Go back home" title="Go back home"><HomeIcon/><span>Home</span></button>
         <span className="public-place-tag" aria-live="polite">{place.name}<small>{shared?'Shared demo':'Solo visit'}</small></span>
-        <button type="button" className="public-place-button" aria-pressed={shared} title="Shared venue presence" onClick={()=>{if(shared){setShared(false);setAskJoin(false);}else setAskJoin(v=>!v);}}>{shared?'Leave group':'Join together'}</button>
+        <button type="button" className="public-place-button" aria-pressed={shared} title="Shared venue presence" onClick={()=>{if(shared){setShared(false);setAskJoin(false);}else {setOpen(false);setAskJoin(v=>!v);}}}>{shared?'Leave group':'Join together'}</button>
         <button type="button" className="public-place-button" onClick={explore} aria-label="Explore places" title="Explore places"><ExploreIcon/></button>
       </> : <button type="button" className="public-place-button" onClick={explore} aria-expanded={open}><ExploreIcon/><span>Explore</span></button>}
       {place&&askJoin&&!shared&&<section className="public-place-picker" aria-label="Share virtual venue presence"><header><strong>Join together?</strong><button type="button" aria-label="Cancel joining" onClick={()=>setAskJoin(false)}>×</button></header><p>Other demo visitors can see your display name, avatar and in-game position. No GPS. Use a demo profile without private account data.</p><button type="button" className="public-place-option" onClick={()=>{setAskJoin(false);setShared(true);}}>Share my presence</button><button type="button" className="public-place-option" onClick={()=>setAskJoin(false)}>Stay solo</button></section>}
