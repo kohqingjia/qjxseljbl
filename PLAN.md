@@ -298,3 +298,15 @@ QJ wants this implemented urgently, ahead of extra room art. The intelligent pro
 - Next: adaptive estimate calibration by category (only when sufficient matched actual/estimated samples exist), weekly goals, recurring tasks and future calendar integration. Prioritise working measured sprint planning over unrelated AI gimmicks.
 
 Demo example: commit 13 effort points, finish 8, show 8/13 progress and remaining 5; after enough real completed weeks, show average velocity and Gemini's suggested next-week load. Numbers in this example are illustrative, never seeded as real user history without an explicit demo marker.
+
+---
+
+## Priority upgrade — camera capture, Gemini vision and photo souvenirs (QJ)
+
+Make the camera a first-class gameplay input, alongside Talk and Log. Phone-first: a Camera action opens rear-camera capture or a gallery chooser; compress locally to ~1024 px JPEG, preview/retake/remove before sending. Never request camera access on launch or run it in the background. Preserve the user's typed journal draft. Only upload after an explicit action; tell the player what is sent. Avoid sensitive photos and photos of people without consent while guest profiles are not authenticated.
+
+**Flow:** photo → Gemini interpretation → editable activity proposal (summary, category, optional memory title, candidate active quest IDs, uncertainty) → player confirms via existing activity endpoint → real reward and optional generated souvenir using the selected photo → update shelf/room and sprint metrics. No automatic completion or XP based solely on a photo. Optional receipt extraction (merchant, date, currency, total) must be reviewed; do not invent numbers or store financial records without an agreed contract. Do not equate a receipt with proof of exercise/study.
+
+**Build now:** Codex provides isolated photo picker with local compression, native mobile capture/gallery and preview, wired through the existing journal + souvenir endpoint after confirmation. Claude owns the vision interpretation API (proposed POST /api/activities/analyze-photo with player + photo; returns editable proposal, no mutation), schema/validation, model calls, privacy, and any receipt data storage. Use the exact published AGENTS.md contract once available. If vision isn't ready, support manual activity summary + photo souvenir without fake AI recognition. Keep text-only logging intact. Raw photo kept only in ephemeral UI memory; no raw image in localStorage, shared scene catalog, or GitHub.
+
+Priorities: finish sprint UI, then photo capture/vision in the same activity flow. Do not delay the working demo to add expense analytics. 
