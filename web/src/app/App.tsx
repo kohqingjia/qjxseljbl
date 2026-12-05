@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 import QuestBoard from './QuestBoard';
+import CharacterSheet, { AchievementToast, type SheetTab } from './CharacterSheet';
 import PublicPlaceTravel from './PublicPlaceTravel';
 import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
 import { WorldClock, WorldSync } from './WorldLayer';
@@ -97,6 +98,7 @@ export default function App(){
  const [confirmReset,setConfirmReset]=useState(false);
  const [trackerOpen,setTrackerOpen]=useState(true);
  const [boardOpen,setBoardOpen]=useState(false);
+ const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
  const [freshMemory,setFreshMemory]=useState<string|null>(null);
  const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
@@ -206,7 +208,7 @@ export default function App(){
 
   <WorldSync world={state.world} profile={state.profile}/>
   <div className="hud hud-tl panel">
-   <div className="level-badge" aria-label={'Level '+sprite.level}><small>LV</small><b>{sprite.level}</b></div>
+   <button className="level-badge" aria-label={'Level '+sprite.level+'. Open character sheet'} aria-haspopup="dialog" disabled={!loaded} onClick={()=>setSheetTab('character')}><small>LV</small><b>{sprite.level}</b></button>
    <div className="xp">
     <div className="xp-name">{sprite.name}</div>
     <div className="xp-bar" role="progressbar" aria-label="Level XP" aria-valuenow={sprite.xp} aria-valuemax={sprite.xpToNext} aria-valuemin={0}><span style={{transform:'scaleX('+xpFill+')'}}/></div>
@@ -232,6 +234,7 @@ export default function App(){
   <div className="hud hud-top">
    {error&&!preview&&<div className="panel hud-error" role="alert"><span>{error}</span><button className="btn small" onClick={()=>{setError('');if(!loaded)void load();}}>{loaded?'Dismiss':'Retry'}</button></div>}
    {toastMemory&&toast&&<button key={toast.key} className="panel unlock" onClick={()=>{setOpenMemory(toastMemory.id);setToast(null);}}><span className="unlock-art">{art(toastMemory,true)}</span><span className="unlock-text"><small>Collectible unlocked</small><b>{toastMemory.title}</b><i>+{toast.xp} XP</i></span></button>}
+   <AchievementToast state={state} onOpen={()=>setSheetTab('achievements')}/>
   </div>
   {fx?.level&&<div key={fx.key} className="level-banner" role="status"><span>LEVEL {fx.level}</span></div>}
 
@@ -261,6 +264,7 @@ export default function App(){
     {menuOpen&&<div className="panel menu">
      {!confirmReset?<>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
+      <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
       <NewPlayerMenuItem disabled={busy}/>
@@ -274,6 +278,8 @@ export default function App(){
   </nav>
 
   {boardOpen&&<QuestBoard player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} onFinished={(r:{state:GameState;reward:Reward|null;duplicate:boolean})=>{applyState(r.state);setBoardOpen(false);if(r.reward)playReward(r.reward);void refreshConfig();}} onClose={()=>setBoardOpen(false)}/>}
+
+  {sheetTab&&<CharacterSheet state={state} initialTab={sheetTab} onClose={()=>setSheetTab(null)}/>}
 
   {memoryCard&&<div className="overlay" onClick={()=>setOpenMemory(null)}><section className="panel memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-heading" onClick={e=>e.stopPropagation()}>
    <button className="icon-btn close" autoFocus aria-label="Close" onClick={()=>setOpenMemory(null)}><Pixel d={CROSS}/></button>
