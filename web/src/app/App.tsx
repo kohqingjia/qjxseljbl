@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import RoomPreview, { type SpriteMood } from './RoomPreview';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
@@ -29,7 +29,7 @@ async function api<T>(path:string,body?:unknown):Promise<T>{const res=await fetc
 const errText=(e:unknown)=>e instanceof Error?e.message:String(e);
 type IconName = 'room' | 'quest' | 'memory' | 'mic' | 'spark' | 'plus' | 'check' | 'arrow' | 'close' | 'leaf' | 'clock' | 'moon';
 function Icon({name,size=20}:{name:IconName;size?:number}) {
-  const paths: Record<IconName, React.ReactNode> = {
+  const paths: Record<IconName, ReactNode> = {
     room:<><path d="m3 11 9-8 9 8v9H3z"/><path d="M9 20v-7h6v7"/></>,
     quest:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/></>,
     memory:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/></>,
@@ -74,7 +74,7 @@ export default function App(){
  const running=connected||voiceState==='connecting';
  const {sprite,quests,memories}=state;
  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
- const daily=quests.filter(q=>q.day===today);
+ const daily=quests.filter(q=>q.day===today||q.status==='active');
  const displayQuests=daily;
  const completed=displayQuests.filter(q=>q.status==='done').length;
  const points=displayQuests.reduce((s,q)=>s+q.effort,0),earned=displayQuests.filter(q=>q.status==='done').reduce((s,q)=>s+q.effort,0),minutes=displayQuests.reduce((s,q)=>s+q.minutes,0);
@@ -93,7 +93,7 @@ export default function App(){
    setError('');setVoiceState('connecting');setMuted(false);setMessage('Opening our little conversation…');setUserText('');
    let s:VoiceSession;
    try{s=new ctor.current({...voiceConfig,onToolCall:async(name,args)=>{
-      if(session.current!==s)return {status:'dismissed'};
+      if(session.current!==s)return {status:'dismissed',note:'Session closed.'};
       if(busyRef.current)return {status:'busy',note:'Player is confirming a card.'};
       if(name==='propose_quests'&&Array.isArray(args.quests)){
         const draft=args.quests.map(asQuest).filter(q=>q.title.trim()).slice(0,8);
@@ -121,6 +121,8 @@ export default function App(){
  function manualActivity(q?:Quest){setPreview({kind:'activity',activity:{summary:q?'Completed '+q.title:'',category:q?.category??'other',questIds:q?[q.id]:[],memoryTitle:''}});}
  async function confirm(e:FormEvent){
    e.preventDefault();if(!preview||busyRef.current||!loaded)return;
+   if(preview.kind==='quests'&&preview.quests.some(q=>!q.title.trim())){setError('Give every quest a title.');return;}
+   if(preview.kind==='activity'&&!preview.activity.summary.trim()){setError('Tell us what happened.');return;}
    busyRef.current=true;setBusy(true);setError('');
    try{
      if(preview.kind==='quests'){
