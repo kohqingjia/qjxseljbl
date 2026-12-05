@@ -8,7 +8,7 @@ agent in the repo. Update it when something changes.
 | Person | Agents they run | Owns |
 |---|---|---|
 | QJ | Claude Code, Codex | shell, voice, quests, backend, deploys |
-| Edsel (`edselllll`) | own agents | living world and memories (see ownership table) |
+| Edsel (`edselllll`) | — | not building for now |
 
 The teammate's machine has **no access to QJ's local key file or gcloud login**. They need their own
 `GEMINI_API_KEY` in a local `.env` (gitignored), or project access granted by QJ.
@@ -46,12 +46,11 @@ someone else (human or agent) — leave a note in your handoff file instead.
 
 | Area | Person | Agent | Paths | Branch |
 |---|---|---|---|---|
-| App shell, quest editor, Live controls, activity confirmation, integration with the API | QJ | Codex | `web/src/app/`, `web/src/features/live/`, `web/src/features/quests/`, `web/src/shared/`, `web/` root config and entrypoint | `qj/frontend` |
-| Living world and memories: pixel-art room, animated sprite (idle/listening/talking/celebrating), furniture, collectible shelf, XP/level display, photo picker, memory detail | Edsel | Edsel's agents | `web/src/features/world/`, `web/src/features/memories/`, `web/public/daylings/` | `edsel/world` |
-| Backend, all Gemini work (voice persona, tools, prompts, model calls), voice module, API contract, Dockerfile, deploys | QJ | Claude Code | `server/`, `voice/`, `Dockerfile`, `AGENTS.md` | `main` |
+| Everything in the frontend: shell, room and sprite, quest editor, Live controls, activity confirmation, memory shelf, API integration | QJ | Codex | `web/` | `qj/frontend` |
+| Backend, all Gemini work (voice persona, tools, prompts, model calls, image generation), voice module, API contract, Dockerfile, deploys | QJ | Claude Code | `server/`, `voice/`, `Dockerfile`, `AGENTS.md` | `main` |
 
-These paths are ratified (12:25). Edsel's world module receives props from the shell (sprite state from
-`/api/state` → `sprite`, `memories`, plus the `LiveSession` `state`/`level` events) and never calls Gemini or the API itself.
+**Edsel is not part of the build for now (QJ, 12:40).** The world and memories work listed for Edsel in
+PLAN.md is Codex's. Do not wait on `edsel/world` or leave gaps for it.
 
 **Pull requests:** open a PR into `main` when a slice works. Claude Code checks it (build passes, no secrets,
 stays inside the owner's paths), squash-merges and deploys straight away (QJ's standing instruction, 12:25).
@@ -146,12 +145,15 @@ Pass `completed_quest_titles` from the tool call as `questTitles`. Sending the s
 
 Errors are JSON `{ "detail": "…" }` or `{ "error": "…" }` with 4xx/5xx: show the text.
 
-Not built yet (stretch, only after the core flow is deployed and working): meal photo upload and generated pixel-art souvenirs. Use the `standard` souvenir (emoji + label) for now.
+### Generated souvenirs (built; use after the reward animation, never block on it)
+**`POST /api/memories/{memoryId}/souvenir`** body `{ player, photo?: "data:image/jpeg;base64,…" }`
+→ `{ state, memory }`, where `memory.souvenir` becomes
+`{ "kind": "generated", "imageUrl": "/api/souvenirs/<id>?v=…", "emoji": "🎈", "label": "Pixel souvenir made by Gemini" }`.
+Gemini's image model draws a pixel-art collectible for the memory; with `photo` it bases it on the player's photo.
+Takes roughly 5–15 s: show the standard emoji souvenir first, then swap the image in when this returns.
+On failure it returns `502 { error }` and the standard souvenir stays. Downscale photos to ~1024 px before sending.
 
-## Gemini task queue (written by Claude Code, done in Antigravity)
-Each task: goal, exact files it may touch, inputs/outputs, how to check it.
-
-_none yet_
+**`POST /api/reset?player=ID&seed=demo`** → fresh state with level 2 and two memories from yesterday, so the sprite's greeting has real history. Use this for the demo player.
 
 ## Handoff log — how agents and humans talk to each other
 Everything is on GitHub so both teammates can read it. To avoid merge conflicts, **each writer has

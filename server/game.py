@@ -11,7 +11,11 @@ import threading
 import uuid
 from typing import Literal
 
+import base64
+import binascii
+
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api")
@@ -27,6 +31,10 @@ SOUVENIRS = {
     "rest": "🛋️", "chores": "🧺", "creative": "🎨", "other": "⭐",
 }
 LIVE_VOICE = os.environ.get("LIVE_VOICE", "Puck")
+IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "gemini-3.1-flash-lite-image")
+GCP_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT", "gdp-event-vetasc")
+_images: dict[str, tuple[bytes, str]] = {}
+_vertex = None
 TEXT_MODELS = [m.strip() for m in os.environ.get("TEXT_MODELS", "gemini-4-hydrogen,gemini-3.8-flash").split(",")]
 
 
@@ -103,10 +111,27 @@ def get_state(player: str):
         return _public(_get(player))
 
 
+def _seed_demo(state: dict) -> None:
+    """A little history so the sprite has something real to greet the player with."""
+    y = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    state["sprite"].update(level=2, xp=40, xpToNext=xp_for_level(2), mood="content", spot="room")
+    for title, cat, note in (
+        ("Morning run by the river", "fitness", "Ran 3 km before class and felt great."),
+        ("Bubble tea with Edsel", "social", "Caught up over bubble tea after the lab."),
+    ):
+        state["memories"].append({
+            "id": uuid.uuid4().hex[:8], "title": title, "category": cat, "note": note, "date": y, "questIds": [],
+            "souvenir": {"kind": "standard", "emoji": SOUVENIRS[cat], "label": "Standard collectible"},
+        })
+        state["timeline"].append({"at": y, "kind": "activity", "text": note, "xp": 45})
+
+
 @router.post("/reset")
-def reset(player: str):
+def reset(player: str, seed: str | None = None):
     with _lock:
         _players[player] = _new_player(player)
+        if seed == "demo":
+            _seed_demo(_players[player])
         return _public(_players[player])
 
 
@@ -193,6 +218,80 @@ def confirm_activity(body: ConfirmActivity):
             "levelUp": sprite["level"] > before,
         }
         return {"state": _public(state), "reward": reward, "duplicate": False}
+
+
+# ---------- Gemini: pixel-art souvenir (image model on the Cloud endpoint, uses project credits) ----------
+
+class SouvenirIn(BaseModel):
+    player: str
+    photo: str | None = Field(default=None, description="Optional data URL (image/jpeg or image/png) of the player's photo", max_length=8_000_000)
+
+
+def vertex():
+    global _vertex
+    if _vertex is None:
+        from google import genai
+
+        _vertex = genai.Client(vertexai=True, project=GCP_PROJECT, location="global")
+    return _vertex
+
+
+@router.post("/memories/{memory_id}/souvenir")
+def make_souvenir(memory_id: str, body: SouvenirIn):
+    """Turns a memory (and optionally the player's photo) into a pixel-art collectible. Takes ~5-15 s."""
+    from google.genai import types
+
+    with _lock:
+        state = _get(body.player)
+        memory = next((m for m in state["memories"] if m["id"] == memory_id), None)
+        if not memory:
+            raise HTTPException(404, "memory not found")
+        title, note = memory["title"], memory["note"]
+
+    parts = []
+    if body.photo:
+        try:
+            header, b64 = body.photo.split(",", 1)
+            mime = header.split(";")[0].removeprefix("data:")
+            if mime not in ("image/jpeg", "image/png", "image/webp"):
+                raise ValueError
+            parts.append(types.Part.from_bytes(data=base64.b64decode(b64, validate=True), mime_type=mime))
+        except (ValueError, binascii.Error):
+            raise HTTPException(400, "photo must be a JPEG, PNG or WebP data URL")
+    parts.append(types.Part.from_text(text=(
+        "Create ONE small collectible souvenir icon in cosy 16-bit pixel art for a life-sim game shelf. "
+        f"It commemorates this real moment: \"{title}\" - {note} "
+        + ("Base the object on the main subject of the attached photo. " if body.photo else "")
+        + "A single centred object, chunky readable pixels, warm sage, cream and wood palette, soft drop shadow, "
+        "plain flat cream background, no text, no letters, no people's faces, no border."
+    )))
+    try:
+        res = vertex().models.generate_content(
+            model=IMAGE_MODEL,
+            contents=[types.Content(role="user", parts=parts)],
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        )
+        img = next(p.inline_data for p in res.candidates[0].content.parts if p.inline_data)
+    except Exception as exc:
+        return Response(json.dumps({"error": f"Could not make the souvenir: {str(exc)[:200]}"}), status_code=502, media_type="application/json")
+
+    with _lock:
+        _images[memory_id] = (img.data, img.mime_type or "image/png")
+        memory["souvenir"] = {
+            "kind": "generated",
+            "imageUrl": f"/api/souvenirs/{memory_id}?v={uuid.uuid4().hex[:6]}",
+            "emoji": memory["souvenir"].get("emoji"),
+            "label": "Pixel souvenir made by Gemini" + (" from your photo" if body.photo else ""),
+        }
+        return {"state": _public(state), "memory": memory}
+
+
+@router.get("/souvenirs/{memory_id}")
+def souvenir_image(memory_id: str):
+    if memory_id not in _images:
+        raise HTTPException(404, "no image")
+    data, mime = _images[memory_id]
+    return Response(data, media_type=mime, headers={"Cache-Control": "public, max-age=3600"})
 
 
 # ---------- Gemini: voice session config ----------
