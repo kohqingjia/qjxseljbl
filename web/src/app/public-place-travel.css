@@ -30,3 +30,14 @@
 .venue-emotes button:hover:not(:disabled){background:#dce8c7}
 .public-place-picker{max-height:min(65dvh,480px);overflow:auto}
 @media(max-width:640px){.public-place-controls{max-width:96vw;flex-wrap:wrap;justify-content:center}.venue-emotes button{font-size:10px}.public-place-tag{max-width:120px}.public-place-tag small{font-size:9px}}
+
+.public-visitor{cursor:pointer;outline:none}
+.public-visitor:focus-visible>rect{stroke:#e9b23c;stroke-width:3}
+.venue-social-layer{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.venue-social{position:absolute;transform:translate(-50%,-100%);display:flex;gap:4px;padding:4px;pointer-events:auto;background:#f7ead0;border:2px solid #3a2e22;box-shadow:0 2px 0 #3a2e22;color:#3a2e22;touch-action:manipulation}
+.venue-social button{min-width:48px;min-height:44px;padding:2px 5px;display:grid;justify-items:center;align-content:center;gap:2px;border:2px solid #8d6b4b;background:#fff7e1;color:inherit;font:700 10px/1.2 var(--hud,monospace);cursor:pointer;white-space:nowrap}
+.venue-social button:hover{background:#dce8c7}
+.venue-social button:focus-visible{outline:3px solid #e9b23c;outline-offset:1px}
+.venue-linkedin{display:grid;gap:4px;font:700 11px/1.3 var(--hud,monospace)}
+.venue-linkedin input{min-height:44px;width:100%;box-sizing:border-box;padding:6px 8px;border:2px solid #8d6b4b;background:#fff7e1;color:inherit;font:16px/1.2 system-ui,sans-serif}
+.venue-linkedin small{font:11px/1.4 system-ui,sans-serif;color:#8a3b2a}

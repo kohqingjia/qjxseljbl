@@ -24,13 +24,20 @@ type Props = {
 };
 
 type Emote = 'wave'|'cheer'|'coffee';
-type EmoteEvent = {kind:Emote;id:string};
-type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean; emote?:Emote|null };
+type EmoteEvent = {kind:Emote;id:string;to?:string};
+type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean; emote?:Emote|null; emoteTo?:string|null; linkedin?:string|null };
 const EMOTES: {kind:Emote;label:string}[] = [{kind:'wave',label:'Wave'},{kind:'cheer',label:'Cheer'},{kind:'coffee',label:'Coffee'}];
 function EmoteIcon({kind}:{kind:Emote}){
  return <svg viewBox="0 0 24 24" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
  {kind==='wave'?<><path d="M3 10h4V5h3v5h2V3h3v7h2V6h3v11h-3v4H8v-4H5v-3H3z" fill="#c99b60"/><path d="M7 11h3V8h2v5h3V6h2v8h2v3h-3v3H9v-4H6z" fill="#ffe3a9"/><path d="M2 3h3v2H2zM19 1h3v3h-3z" fill="#8cae80"/></>:kind==='cheer'?<><path d="M10 1h4v7h4v3h5v3h-7v4h-3v5h-3v-6H6v-3H1v-3h6V8h3z" fill="#d99a37"/><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="#fff1ad"/></>:<><path d="M3 9h15v3h4v7h-5v3H5v-3H3z" fill="#7c6045"/><path d="M5 10h11v8h-2v2H7v-2H5zM18 14h2v3h-2z" fill="#fff1cf"/><path d="M6 11h9v3H6z" fill="#9c6f48"/><path d="M7 2h2v5H7zM12 1h2v5h-2z" fill="#b3c6a0"/></>}
  </svg>;
+}
+// A profile link the player typed themselves, not LinkedIn sign-in. Same pattern as the server.
+const LINKEDIN_RE = /^https:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]{3,100}\/?$/;
+const validLinkedin = (v: unknown): v is string => typeof v === 'string' && LINKEDIN_RE.test(v);
+function openLinkedin(url?: string | null) { if (validLinkedin(url)) window.open(url, '_blank', 'noopener,noreferrer'); }
+function LinkedinGlyph(){
+ return <svg viewBox="0 0 16 16" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="#0a66c2"/><path d="M3 6h2v7H3zM3 3h2v2H3zM7 6h2v1h3v1h1v5h-2V9H9v4H7z" fill="#fff"/></svg>;
 }
 function EmoteBubble({kind,size}:{kind:Emote;size:number}){
  return <g className="venue-emote-bubble" transform={`translate(0 ${-size-51})`} pointerEvents="none"><rect x="-18" y="-5" width="36" height="32" fill="#fff5da" stroke="#5d4b39" strokeWidth="2"/><path d="M-4 27h8l-4 6z" fill="#5d4b39"/><g transform="translate(-12 -1)"><EmoteIcon kind={kind}/></g></g>
@@ -47,13 +54,15 @@ function ExploreIcon() {
   </svg>;
 }
 
-export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0, shared = false, emote }: {
+export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel = 0, shared = false, emote, linkedin, onEmote }: {
   place: SharedPlace;
   avatarUrl?: string | null;
   mood?: Props['mood'];
   audioLevel?: number;
   shared?: boolean;
   emote?: EmoteEvent|null;
+  linkedin?: string;
+  onEmote?: (kind: Emote, to?: string) => void;
 }) {
   const [tick, setTick] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -65,10 +74,15 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   const flip = walk.manual && walk.dir < 0;
   // Other players in this shared place: send where we are a few times a second, draw whoever else is here.
   const [others, setOthers] = useState<Visitor[]>([]);
-  const me = useRef<{x:number;y:number;dir:number;moving:boolean;emote?:Emote;emoteNonce?:string}>({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
-  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving, emote:emote?.kind, emoteNonce:emote?.id };
+  const [you, setYou] = useState('');
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const me = useRef<{x:number;y:number;dir:number;moving:boolean;emote?:Emote;emoteNonce?:string;emoteTo?:string;linkedin?:string}>({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
+  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving, emote:emote?.kind, emoteNonce:emote?.id, emoteTo:emote?.to, linkedin:validLinkedin(linkedin)?linkedin:undefined };
   useEffect(() => {
-    setOthers([]);
+    setOthers([]); setMenuId(null);
     if (!shared) return;
     let alive = true, busy = false;
     let request: AbortController | null = null;
@@ -81,6 +95,7 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
       try {
         const r = await fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, place: place.id, ...me.current }), signal: request.signal });
         const d = await r.json();
+        if (alive && r.ok && typeof d.you === 'string') setYou(d.you);
         if (alive) setOthers(r.ok && Array.isArray(d.others) ? d.others.filter((o: Visitor) => typeof o.id === 'string' && typeof o.name === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, 24) : []);
       } catch { if (alive) setOthers([]); } finally { busy = false; }
     };
@@ -90,12 +105,35 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
     const timer = window.setInterval(beat, 400);
     return () => { alive = false; request?.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', visibility); };
   }, [place.id, shared]);
+  // Targeted emote aimed at me: at most one reply bubble, above the sender, gone when their emote expires.
+  const incoming = you ? others.find(o => o.emoteTo === you && EMOTES.some(e => e.kind === o.emote)) : undefined;
+  useEffect(() => { if (dismissed && incoming?.id !== dismissed) setDismissed(null); }, [dismissed, incoming?.id]);
+  const menuFor = menuId ? others.find(o => o.id === menuId) : undefined;
+  useEffect(() => {
+    if (!menuId) return;
+    const down = (e: PointerEvent) => { const t = e.target as Element | null; if (!t?.closest?.('.venue-social,.public-visitor')) setMenuId(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuId(null); };
+    document.addEventListener('pointerdown', down); window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key); };
+  }, [menuId]);
+  const anchor = (o: Visitor, half: number) => {
+    const m = svgRef.current?.getScreenCTM(), r = layerRef.current?.getBoundingClientRect();
+    if (!m || !r) return null;
+    const x = m.a * o.x + m.e - r.left, y = m.d * (o.y - place.avatarHeight - 22) + m.f - r.top;
+    return { left: Math.min(Math.max(x, half), Math.max(half, r.width - half)), top: Math.max(y, 54) };
+  };
+  const send = (kind: Emote, to: string) => { onEmote?.(kind, to); setMenuId(null); };
+  const reply = incoming && incoming.id !== dismissed && incoming.id !== menuId ? incoming : undefined;
+  const menuAt = menuFor ? anchor(menuFor, 118) : null, replyAt = reply ? anchor(reply, 96) : null;
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
-  return <svg className="public-place-art" data-place={place.id} onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
+  return <><svg ref={svgRef} className="public-place-art" data-place={place.id} onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
-    {[...others].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }}>
+    {[...others].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }} role="button" tabIndex={0} aria-label={`Interact with ${o.name}`}
+      onPointerDown={e => { e.stopPropagation(); setMenuId(id => id === o.id ? null : o.id); }}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuId(o.id); } }}>
+      <rect x={-size * .32} y={-size - 20} width={size * .64} height={size + 24} fill="transparent"/>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
       <g transform={o.dir < 0 ? 'scale(-1 1)' : undefined} className={o.moving ? 'public-visitor-walking' : undefined}>
         {o.avatarUrl
@@ -119,7 +157,18 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
       </g>
     </g>
     {shared&&emote&&<g transform={`translate(${walk.pos[0]} ${walk.pos[1]})`}><EmoteBubble kind={emote.kind} size={size}/></g>}
-  </svg>;
+  </svg>
+  <div className="venue-social-layer" ref={layerRef}>
+    {menuFor && menuAt && <div className="venue-social" role="menu" aria-label={`Interact with ${menuFor.name}`} style={menuAt}>
+      {EMOTES.map(e => <button key={e.kind} type="button" role="menuitem" onClick={() => send(e.kind, menuFor.id)}><EmoteIcon kind={e.kind}/><span>{e.label}</span></button>)}
+      {validLinkedin(menuFor.linkedin) && <button type="button" role="menuitem" title="Open LinkedIn profile" onClick={() => { openLinkedin(menuFor.linkedin); setMenuId(null); }}><LinkedinGlyph/><span>LinkedIn</span></button>}
+    </div>}
+    {reply && replyAt && <div className="venue-social venue-social-reply" role="group" aria-label={`${reply.name} sent you a ${reply.emote}`} style={replyAt}>
+      <button type="button" onClick={() => { onEmote?.(reply.emote!, reply.id); setDismissed(reply.id); }}><EmoteIcon kind={reply.emote!}/><span>{EMOTES.find(e => e.kind === reply.emote)?.label} back</span></button>
+      {reply.emote !== 'wave' && <button type="button" onClick={() => { onEmote?.('wave', reply.id); setDismissed(reply.id); }}><EmoteIcon kind="wave"/><span>Wave</span></button>}
+      {validLinkedin(reply.linkedin) && <button type="button" title="Open LinkedIn profile" aria-label="Open LinkedIn profile" onClick={() => { openLinkedin(reply.linkedin); setDismissed(reply.id); }}><LinkedinGlyph/><span>LinkedIn</span></button>}
+    </div>}
+  </div></>;
 }
 
 /** Wrap the existing stage's contents; keep HUD, Live session and player state outside this component.
@@ -132,6 +181,8 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
   const [emote,setEmote]=useState<EmoteEvent|null>(null);
   useEffect(()=>{if(!emote)return;const t=window.setTimeout(()=>setEmote(null),2800);return()=>window.clearTimeout(t);},[emote]);
   useEffect(()=>{if(!shared)setEmote(null);},[shared,currentId]);
+  const [linkedin, setLinkedin] = useState(() => { try { return localStorage.getItem('daylings-linkedin') || ''; } catch { return ''; } });
+  const saveLinkedin = (v: string) => { setLinkedin(v); try { if (v) localStorage.setItem('daylings-linkedin', v); else localStorage.removeItem('daylings-linkedin'); } catch { /* no storage */ } };
   const [askJoin, setAskJoin] = useState(false);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -158,7 +209,7 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
     return () => window.removeEventListener('keydown', close);
   }, [open,askJoin]);
   return <>
-    {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared} emote={emote}/> : children}
+    {place ? <PublicPlaceScene key={place.id} place={place} avatarUrl={avatarUrl} mood={mood} audioLevel={audioLevel} shared={shared} emote={emote} linkedin={linkedin.trim()} onEmote={(kind,to)=>setEmote({kind,id:crypto.randomUUID(),to})}/> : children}
     <div className="public-place-controls">
       {place ? <>
         <button type="button" className="public-place-button" onClick={home} aria-label="Go back home" title="Go back home"><HomeIcon/><span>Home</span></button>
@@ -166,7 +217,7 @@ export default function PublicPlaceTravel({ children, avatarUrl, mood, audioLeve
         <button type="button" className="public-place-button" aria-pressed={shared} title="Shared venue presence" onClick={()=>{if(shared){setShared(false);setAskJoin(false);}else {setOpen(false);setAskJoin(v=>!v);}}}>{shared?'Leave group':'Join together'}</button>
         <button type="button" className="public-place-button" onClick={explore} aria-label="Explore places" title="Explore places"><ExploreIcon/></button>
       </> : <button type="button" className="public-place-button" onClick={explore} aria-expanded={open}><ExploreIcon/><span>Explore</span></button>}
-      {place&&askJoin&&!shared&&<section className="public-place-picker" aria-label="Share virtual venue presence"><header><strong>Join together?</strong><button type="button" aria-label="Cancel joining" onClick={()=>setAskJoin(false)}>×</button></header><p>Other demo visitors can see your display name, avatar and in-game position. No GPS. Use a demo profile without private account data.</p><button type="button" className="public-place-option" onClick={()=>{setAskJoin(false);setShared(true);}}>Share my presence</button><button type="button" className="public-place-option" onClick={()=>setAskJoin(false)}>Stay solo</button></section>}
+      {place&&askJoin&&!shared&&<section className="public-place-picker" aria-label="Share virtual venue presence"><header><strong>Join together?</strong><button type="button" aria-label="Cancel joining" onClick={()=>setAskJoin(false)}>×</button></header><p>Other demo visitors can see your display name, avatar and in-game position. No GPS. Use a demo profile without private account data.</p><label className="venue-linkedin"><span>LinkedIn profile link (optional)</span><input type="url" inputMode="url" autoComplete="off" maxLength={160} placeholder="https://www.linkedin.com/in/your-name" value={linkedin} onChange={e=>saveLinkedin(e.target.value)} aria-invalid={!!linkedin.trim()&&!validLinkedin(linkedin.trim())}/>{!!linkedin.trim()&&!validLinkedin(linkedin.trim())&&<small>Not shared: use a link like https://www.linkedin.com/in/your-name</small>}</label><button type="button" className="public-place-option" onClick={()=>{setAskJoin(false);setShared(true);}}>Share my presence</button><button type="button" className="public-place-option" onClick={()=>setAskJoin(false)}>Stay solo</button></section>}
       {open && <section className="public-place-picker" aria-label="Choose a demo destination">
         <header><strong>Places</strong><button type="button" aria-label="Close places" onClick={() => setOpen(false)}>×</button></header>
         <p>Choose a shared scene. Demo travel only.</p>
