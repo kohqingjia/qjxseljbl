@@ -35,8 +35,8 @@ const known = (t: string): t is Template => t in TEMPLATES;
 const meta = (t: string) => known(t) ? TEMPLATES[t] : { tint: '#8db280', spawn: [352, 356] as [number, number], arrive: 'A new corner of our world.', invite: () => 'You have earned a new place for real. Shall we open a portal to it?' };
 
 // ---- tiny module store, so the offer, the portals and the scene need no props threaded through App ----
-type Snap = { offer: RoomOffer | null; visiting: string | null; fresh: string | null };
-let snap: Snap = { offer: null, visiting: null, fresh: null };
+type Snap = { offer: RoomOffer | null; visiting: string | null; fresh: string | null; home: Room[] };
+let snap: Snap = { offer: null, visiting: null, fresh: null, home: [] };
 const subs = new Set<() => void>();
 const subscribe = (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn); }; };
 function set(patch: Partial<Snap>) { snap = { ...snap, ...patch }; subs.forEach(fn => fn()); }
@@ -96,6 +96,8 @@ const PORTAL_SLOTS: [number, number][] = [[280, 178], [346, 178], [412, 178], [6
 export function RoomPortals({ state }: { state: { rooms?: Room[]; sprite: unknown } }) {
   const { fresh } = useRooms();
   const rooms = state.rooms;
+  const sig = (rooms ?? []).map(r => r.id + r.name).join('|');
+  useEffect(() => { set({ home: rooms ?? [] }); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rooms?.length) return null;
   return <>{rooms.slice(0, PORTAL_SLOTS.length).map((room, i) => {
     const [x, y] = PORTAL_SLOTS[i];
@@ -109,11 +111,23 @@ export function RoomPortals({ state }: { state: { rooms?: Room[]; sprite: unknow
   })}</>;
 }
 
+/** The door art, drawn inside the home room's SVG behind the character so the character walks in front of it. */
+export function HomePortalArt() {
+  const { home } = useRooms();
+  return <g>{home.slice(0, PORTAL_SLOTS.length).map((room, i) => {
+    const [x, y] = PORTAL_SLOTS[i];
+    return <svg key={room.id} x={x} y={y} width={56} height={87.5}><PortalArt tint={meta(room.template).tint} /></svg>;
+  })}</g>;
+}
+
+const tapRef: { current: ((e: React.PointerEvent<SVGSVGElement>) => void) | null } = { current: null };
+
 function RoomCharacter({ mood, audioLevel, at }: { mood: Mood; audioLevel: number; at: [number, number] }) {
   const avatar = useAvatarUrl();
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => setTick(v => (v + 1) % 60), 180); return () => window.clearInterval(t); }, []);
   const walk = useWalk(at, ROOM_BOUNDS);
+  useEffect(() => { tapRef.current = walk.onPointerDown; });
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const flip = walk.manual && walk.dir < 0;
   return <g transform={`translate(${walk.pos[0] - 73 + (flip ? 145.6 : 0)} ${walk.pos[1] - 139}) scale(${flip ? -1.3 : 1.3} 1.3)`}>
@@ -141,7 +155,7 @@ function RoomScene({ room, state, mood, audioLevel }: { room: Room; state: Rooms
   const quests = (state.quests ?? []).filter(q => q.status === 'done' && inRoom(q.category)).slice().reverse();
   const count = memories.length + quests.length;
   return <>
-    <svg className="room-scene" viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
+    <svg className="room-scene" onPointerDown={e => tapRef.current?.(e)} viewBox="0 0 720 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label={room.name + ', one of your rooms'}>
       {artFailed
         ? <><image href="/daylings/room-reference.svg" width="720" height="440" /><rect width="720" height="440" fill={m.tint} opacity=".28" /></>
         : <image href={'/daylings/rooms/' + room.template + '.svg'} width="720" height="440" onError={() => setArtFailed(true)} />}

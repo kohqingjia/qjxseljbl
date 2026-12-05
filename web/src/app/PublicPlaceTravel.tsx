@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './public-place-travel.css';
 import { useWalk } from './useWalk';
 
@@ -22,6 +22,8 @@ type Props = {
   mood?: 'idle' | 'listening' | 'talking' | 'celebrating';
   audioLevel?: number;
 };
+
+type Visitor = { id: string; name: string; avatarUrl?: string | null; x: number; y: number; dir: number; moving: boolean };
 
 function HomeIcon() {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
@@ -48,11 +50,44 @@ export function PublicPlaceScene({ place, avatarUrl, mood = 'idle', audioLevel =
   }, []);
   const walk = useWalk([place.spawn.x, place.spawn.y], { minX: place.width * .08, maxX: place.width * .92, minY: place.height * .68, maxY: place.height * .9 });
   const flip = walk.manual && walk.dir < 0;
+  // Other players in this shared place: send where we are a few times a second, draw whoever else is here.
+  const [others, setOthers] = useState<Visitor[]>([]);
+  const me = useRef({ x: place.spawn.x, y: place.spawn.y, dir: 1, moving: false });
+  me.current = { x: walk.pos[0], y: walk.pos[1], dir: walk.dir, moving: walk.moving };
+  useEffect(() => {
+    let alive = true, busy = false;
+    let player = ''; try { player = localStorage.getItem('daylings-player') || ''; } catch { /* no storage */ }
+    if (!player) return;
+    const beat = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const r = await fetch('/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player, place: place.id, ...me.current }) });
+        const d = await r.json();
+        if (alive && r.ok && Array.isArray(d.others)) setOthers(d.others);
+      } catch { /* offline: keep the last picture */ } finally { busy = false; }
+    };
+    void beat();
+    const timer = window.setInterval(beat, 300);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [place.id]);
   const frame = mood === 'celebrating' ? 6 : walk.moving ? 4 + tick % 2 : mood === 'talking' ? (audioLevel > .035 ? 3 : 0) : mood === 'listening' ? 2 : tick % 24 === 23 ? 1 : 0;
   const size = place.avatarHeight;
   const personal = !!avatarUrl && avatarUrl !== failedUrl;
-  return <svg className="public-place-art" viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
+  return <svg className="public-place-art" onPointerDown={walk.onPointerDown} viewBox={`0 0 ${place.width} ${place.height}`} role="img" aria-label={`${place.name}, shared illustrated demo location`}>
     <image href={place.background} width={place.width} height={place.height}/>
+    {[...others].sort((a, b) => a.y - b.y).map(o => <g key={o.id} className="public-visitor" style={{ transform: `translate(${o.x}px, ${o.y}px)` }}>
+      <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
+      <g transform={o.dir < 0 ? 'scale(-1 1)' : undefined} className={o.moving ? 'public-visitor-walking' : undefined}>
+        {o.avatarUrl
+          ? <image href={o.avatarUrl} x={-size / 2} y={-size} width={size} height={size} preserveAspectRatio="xMidYMax meet" style={{ imageRendering: 'pixelated' }}/>
+          : <svg x={-size / 2} y={-size} width={size} height={size} viewBox={`${(o.moving ? 4 + tick % 2 : 0) * 112} 0 112 112`} overflow="hidden"><image href="/daylings/pip-frames.svg" width="896" height="112"/></svg>}
+      </g>
+      <g transform={`translate(0 ${-size - 8})`}>
+        <rect x={-o.name.length * 3.6 - 6} y={-11} width={o.name.length * 7.2 + 12} height={15} fill="#fbefcf" stroke="#3a2e22" strokeWidth="2"/>
+        <text textAnchor="middle" y="1" fontFamily="monospace" fontSize="11" fontWeight="700" fill="#3a2e22">{o.name}</text>
+      </g>
+    </g>)}
     <g transform={`translate(${walk.pos[0]} ${walk.pos[1]})${flip ? ' scale(-1 1)' : ''}`}>
       <ellipse rx={size * .29} ry={size * .042} fill="#49473c" opacity=".24"/>
       <g className={`public-place-avatar public-place-mood-${mood}`}>

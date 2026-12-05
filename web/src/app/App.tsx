@@ -197,6 +197,9 @@ export default function App(){
  function patchActivity(patch:Partial<Activity>){setPreview(p=>p?.kind==='activity'?{...p,activity:{...p.activity,...patch}}:p);}
  const handsFree=useHandsFree(startVoice,running,loaded&&!!voiceConfig,setError);
  const shownLine=useTypewriter(message);
+ const [chatMin,setChatMin]=useState(false);
+ useEffect(()=>{const f=()=>setChatMin(true);window.addEventListener('daylings-walk',f);return()=>window.removeEventListener('daylings-walk',f);},[]);
+ useEffect(()=>{setChatMin(false);},[message,voiceState]);
  const shownXp=useTickUp(sprite.xp,sprite.level);
  const xpFill=Math.min(1,shownXp/Math.max(1,sprite.xpToNext));
  const shelf=memories.slice(-SHELF_SLOTS.length);
@@ -253,7 +256,7 @@ export default function App(){
   {fx?.level&&<div key={fx.key} className="level-banner" role="status"><span>LEVEL {fx.level}</span></div>}
 
   <div className="hud hud-bottom">
-   <div className="panel dialogue">
+   <div className={'panel dialogue'+(chatMin?' min':'')} onClick={()=>setChatMin(false)} title={chatMin?'Show what '+sprite.name+' said':undefined}>
     <div className="portrait"><AvatarPortrait><Portrait/></AvatarPortrait></div>
     <div className="dialogue-body">
      <div className="nameplate">{sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>

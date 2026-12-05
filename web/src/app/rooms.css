@@ -73,3 +73,6 @@
   .portal-shimmer{animation:none}
   .portal-shimmer.b{opacity:0}
 }
+
+/* The door art is drawn inside the room SVG (behind the character); this button is only the click target and label. */
+.room-portal>svg{opacity:0}

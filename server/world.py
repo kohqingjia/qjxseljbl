@@ -453,3 +453,37 @@ def analyze_photo(body: PhotoIn):
         except Exception as exc:
             last = exc
     return Response(json.dumps({"error": f"Could not read the photo: {str(last)[:160]}"}), status_code=502, media_type="application/json")
+
+
+# ---------- presence: see other players walking around a SHARED place (never in private homes or rooms) ----------
+
+_presence: dict[str, dict[str, dict]] = {}
+PRESENCE_TTL = 5.0
+
+
+class PresenceIn(BaseModel):
+    player: str
+    place: str = Field(max_length=60)
+    x: float = Field(ge=0, le=2000)
+    y: float = Field(ge=0, le=2000)
+    dir: int = 1
+    moving: bool = False
+
+
+@router.post("/presence")
+def presence(body: PresenceIn):
+    """Heartbeat while standing in a shared place: stores this player's position for a few seconds and returns the others there.
+    Only first name, avatar and position are shared, only inside shared places, and only while the page is open."""
+    now = time.time()
+    here = _presence.setdefault(body.place, {})
+    mine = here.get(body.player)
+    if mine is None:
+        with _lock:
+            profile = _get(body.player).get("profile") or {}
+        mine = {"id": uuid.uuid5(uuid.NAMESPACE_URL, body.player).hex[:10], "name": (profile.get("name") or "Traveller")[:20], "avatarUrl": profile.get("avatarUrl")}
+        here[body.player] = mine
+    mine.update(x=round(body.x, 1), y=round(body.y, 1), dir=1 if body.dir >= 0 else -1, moving=body.moving, at=now)
+    for key in [k for k, v in here.items() if now - v["at"] > PRESENCE_TTL]:
+        del here[key]
+    others = [{k: v[k] for k in ("id", "name", "avatarUrl", "x", "y", "dir", "moving")} for k, v in here.items() if k != body.player]
+    return {"others": others[:24]}
