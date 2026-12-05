@@ -16,6 +16,7 @@ import { WorldClock, WorldSync } from './WorldLayer';
 import type { Profile, World } from './playerStore';
 import { RoomStage, RoomPortals, noteRoomOffer } from './Rooms';
 import { useHandsFree, HandsFreeMenuItem, HandsFreeEar } from './HandsFree';
+import './chat-peek.css';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
 type Priority = 'high'|'medium'|'low';
@@ -115,6 +116,7 @@ export default function App(){
  const memoryPhoto=useRef<string|null>(null);
  const [sheetTab,setSheetTab]=useState<SheetTab|null>(null);
  const [decorOpen,setDecorOpen]=useState(false);
+ const [avatarRedrawOpen,setAvatarRedrawOpen]=useState(false);
  const [newFurniture,setNewFurniture]=useState<string[]>([]);
  const [cameraFirst,setCameraFirst]=useState(false);
  const [buddyOpen,setBuddyOpen]=useState(false);
@@ -273,7 +275,7 @@ export default function App(){
   </div>
   {fx?.level&&<div key={fx.key} className="level-banner" role="status"><span>LEVEL {fx.level}</span></div>}
 
-  <div className="hud hud-bottom">
+  <div className="hud hud-bottom" hidden={chatMin}>
    <div className={'panel dialogue'+(chatMin?' min':'')} onClick={()=>setChatMin(false)} title={chatMin?'Show what '+sprite.name+' said':undefined}>
     <button className="lw-chat-toggle" type="button" aria-label={chatMin?"Expand dialogue":"Minimise dialogue"} onClick={e=>{e.stopPropagation();setChatMin(v=>!v);}}>{chatMin?"＋":"−"}</button>
     <div className="portrait"><AvatarPortrait><Portrait/></AvatarPortrait></div>
@@ -292,8 +294,11 @@ export default function App(){
    <button className="dock-btn" disabled={!loaded} aria-haspopup="dialog" onClick={()=>setSheetTab('character')}><Pixel d={PERSON} size={24}/><span>Stats</span></button>
    <button className="dock-btn" disabled={!memories.length} onClick={openShelf}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
    {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
+   <div className="talk-stack">
+    {chatMin&&<button type="button" className="talk-peek" aria-label={"Show what "+sprite.name+" said"} title="Expand dialogue" onClick={()=>setChatMin(false)}><AvatarPortrait><Portrait/></AvatarPortrait></button>}
    {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span><HandsFreeEar control={handsFree}/></button>
    :<div className={'talk live '+voiceState} role="status"><span>{voiceState==='connecting'?'Waking…':voiceState==='speaking'?'Speaking':muted?'Muted':'Listening'}</span><span className="meter"><span style={{transform:'scaleX('+Math.min(1,(voiceState==='speaking'?modelLevel:muted?0:micLevel)*3.5)+')'}}/></span></div>}
+   </div>
    {running&&<button className="dock-btn mini danger" onClick={stopVoice}><span>End</span></button>}
    <button className="dock-btn" disabled={!loaded||busy} onClick={()=>manualActivity()}><Pixel d={PLUS} size={24}/><span>Log</span></button>
    <div className="menu-wrap">
@@ -303,6 +308,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity(undefined,true);}}>Camera check-in</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSheetTab('character');}}>Character</button>
+      <button className="menu-item" disabled={!loaded||busy||!state.profile?.onboarded} onClick={()=>{setMenuOpen(false);setAvatarRedrawOpen(true);}}>Redraw character with Gemini</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setNewFurniture([]);setDecorOpen(true);}}>Decorate home{newFurniture.length>0?" ✦":""}</button>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);setBuddyOpen(true);}}>Buddy List</button>
       <button className="menu-item" disabled={!loaded} onClick={()=>{setMenuOpen(false);setSprintOpen('plan');}}>Weekly Adventure</button>
@@ -356,6 +362,7 @@ export default function App(){
    <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
   </section></div>}
 
+  {loaded&&state.profile?.onboarded&&avatarRedrawOpen&&<Onboarding player={player} redrawState={state} onDone={(next:GameState)=>{applyState(next);setAvatarRedrawOpen(false);void refreshConfig();}}/>}
   {loaded&&!state.profile?.onboarded&&<Onboarding player={player} onDone={(next:GameState)=>{applyState(next);setMessage('Welcome home'+(next.profile?.name?', '+next.profile.name:'')+'! What adventure shall we go on today?');void refreshConfig();}}/>}
  </div>;
 }
