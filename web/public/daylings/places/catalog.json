@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "places": [
+    {
+      "id": "demo-google-singapore",
+      "name": "Google Singapore",
+      "description": "Hackathon workspace",
+      "category": "office",
+      "mode": "demo",
+      "background": "/daylings/places/google-singapore-office-background.svg",
+      "width": 720,
+      "height": 440,
+      "spawn": {
+        "x": 354,
+        "y": 376
+      },
+      "avatarHeight": 132,
+      "artVersion": 1
+    }
+  ]
+}
