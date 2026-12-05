@@ -142,6 +142,34 @@ def _cut_out(png_or_jpeg: bytes) -> bytes:
     return out.getvalue()
 
 
+def _avatar_has_full_body(raw: bytes) -> bool:
+    """Check generated art, not the source selfie; never publish a cropped bust."""
+    from .game import text_client
+    from google.genai import types
+
+    # The generated image is already a small transparent PNG.
+    part = types.Part.from_bytes(data=raw, mime_type="image/png")
+    prompt = (
+        "Inspect this generated pixel-art human sprite, ignoring its transparent background. "
+        "Return fullBody=true ONLY if there is one complete standing character with the whole head, "
+        "torso, both arms, two clearly drawn legs extending below the waist, and two visible feet or shoes. "
+        "Reject portraits, waist-up art, cropped legs, missing feet, floating torsos and ambiguous silhouettes. "
+        "A stylised chibi may have short legs but they must be visibly present."
+    )
+    schema = {"type": "OBJECT", "properties": {"fullBody": {"type": "BOOLEAN"}}, "required": ["fullBody"]}
+    for model in TEXT_MODELS:
+        try:
+            res = text_client().models.generate_content(
+                model=model, contents=[types.Content(role="user", parts=[part, types.Part.from_text(text=prompt)])],
+                config={"response_mime_type": "application/json", "response_schema": schema},
+            )
+            return json.loads(res.text).get("fullBody") is True
+        except Exception:
+            continue
+    # Fail closed: the existing full-body default sprite is safer than an unverified crop.
+    return False
+
+
 def _draw_avatar(photo: str | None, look: str | None) -> bytes:
     from google.genai import types
 
@@ -149,24 +177,34 @@ def _draw_avatar(photo: str | None, look: str | None) -> bytes:
     if photo:
         parts.append(_decode_photo(photo))
     subject = (
-        "Base the character on the person in the attached photo: keep their hairstyle, hair colour, skin tone, "
-        "glasses or facial hair if any, and the colour of their top. Do not copy the photo's background."
+        "Use the attached photo only as a reference for the person's hairstyle, hair colour, skin tone, "
+        "glasses or facial hair and upper clothing. Never copy the photo framing or background. "
+        "If the photo is a selfie or upper-body portrait, invent matching modest trousers and shoes."
         if photo else f"The character looks like this: {look or 'short dark hair, friendly face, green hoodie'}."
     )
-    parts.append(types.Part.from_text(text=(
-        "Draw ONE full-body chibi RPG character sprite in cosy 16-bit pixel art, in the style of a classic 2D side-view MMORPG avatar. "
-        + subject +
-        " Big head, small body (about 2.5 heads tall), standing, facing the viewer, relaxed arms, friendly smile, simple everyday clothes, "
-        "chunky readable pixels with a dark outline, no weapons, no text, no shadow on the ground, nothing else in the image. "
-        "The background MUST be a single flat solid pure magenta colour (#FF00FF) with no gradient, so it can be removed."
-    )))
-    res = vertex().models.generate_content(
-        model=AVATAR_MODEL,
-        contents=[types.Content(role="user", parts=parts)],
-        config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+    instruction = (
+        "Draw exactly ONE complete HEAD-TO-TOE human chibi RPG game sprite in cosy 16-bit pixel art. "
+        "The canvas shows the entire standing character, including the top of the hair, both arms, waist, "
+        "TWO separate visible legs in trousers, and TWO visible shoes or feet, with clear empty margins "
+        "around the top, sides AND underneath the shoes. No bust, no waist-up framing, no cropped feet. "
+        "Use a centered portrait composition, approximately 2.5 to 3 heads tall, with the lower body "
+        "clearly occupying the bottom third of the character. Front-facing, friendly smile, arms relaxed. "
+        "Simple everyday clothing, chunky readable pixels with dark outlines. No weapons, no lettering, "
+        "no shadow, no extra objects. Use a single flat solid pure magenta (#FF00FF) background. "
+        + subject
     )
-    raw = next(p.inline_data.data for p in res.candidates[0].content.parts if p.inline_data)
-    return _cut_out(raw)
+    for attempt in range(2):
+        prompt = instruction + (" IMPORTANT: redraw the entire person; both distinct legs and shoes must be visible." if attempt else "")
+        res = vertex().models.generate_content(
+            model=AVATAR_MODEL,
+            contents=[types.Content(role="user", parts=[*parts, types.Part.from_text(text=prompt)])],
+            config=types.GenerateContentConfig(response_modalities=["IMAGE"]),
+        )
+        raw = next(p.inline_data.data for p in res.candidates[0].content.parts if p.inline_data)
+        sprite = _cut_out(raw)
+        if _avatar_has_full_body(sprite):
+            return sprite
+    raise ValueError("The drawing did not show both legs and feet. Try again or use the full-body default character.")
 
 
 def _store_avatar(player: str, data: bytes) -> str:
