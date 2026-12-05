@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import RoomPreview, { type SpriteMood } from './RoomPreview';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
 type Priority = 'high'|'medium'|'low';
 type DraftQuest = { title:string; category:Category; effort:number; minutes:number; priority:Priority };
 type Quest = DraftQuest & { id:string; status:'active'|'done'; day:string; rewardXp:number };
-type Memory = { id:string; title:string; category:Category; note:string; date:string; questIds:string[]; souvenir:{kind:string;emoji:string;label:string} };
+type Memory = { id:string; title:string; category:Category; note:string; date:string; questIds:string[]; souvenir:{kind:string;emoji:string;label:string;imageUrl?:string} };
 type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[]};
-type Activity = {summary:string;category:Category;questIds:string[];memoryTitle:string};
+type Activity = {summary:string;category:Category;questIds:string[];questTitles:string[];memoryTitle:string};
 type Preview = {kind:'quests';quests:DraftQuest[]} | {kind:'activity';activity:Activity};
 type VoiceState = 'idle'|'connecting'|'listening'|'speaking'|'closed';
 type VoiceConfig = {systemInstruction:string;tools:unknown[];voiceName?:string;spriteName:string};
@@ -27,24 +27,43 @@ function asQuest(x:unknown):DraftQuest{const q=(x&&typeof x==='object'?x:{}) as 
 function duration(n:number){return n>=60?Math.floor(n/60)+'h'+(n%60?' '+n%60+'m':''):n+'m';}
 async function api<T>(path:string,body?:unknown):Promise<T>{const res=await fetch(path,body===undefined?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json().catch(()=>null);if(!res.ok||data===null){const msg=data?.detail??data?.error;throw new Error(typeof msg==='string'?msg:msg?JSON.stringify(msg):'Request failed ('+res.status+')');}return data as T;}
 const errText=(e:unknown)=>e instanceof Error?e.message:String(e);
-type IconName = 'room' | 'quest' | 'memory' | 'mic' | 'spark' | 'plus' | 'check' | 'arrow' | 'close' | 'leaf' | 'clock' | 'moon';
-function Icon({name,size=20}:{name:IconName;size?:number}) {
-  const paths: Record<IconName, ReactNode> = {
-    room:<><path d="m3 11 9-8 9 8v9H3z"/><path d="M9 20v-7h6v7"/></>,
-    quest:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 15h6"/></>,
-    memory:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/></>,
-    mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/></>,
-    spark:<><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></>,
-    plus:<path d="M12 5v14M5 12h14"/>,
-    check:<path d="m5 12 4 4L19 6"/>,
-    arrow:<path d="M5 12h14m-6-6 6 6-6 6"/>,
-    close:<path d="m6 6 12 12M18 6 6 18"/>,
-    leaf:<><path d="M4 19C2 7 11 3 21 3c0 12-5 19-17 16z"/><path d="M4 19 15 9"/></>,
-    clock:<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></>,
-    moon:<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"/>,
-  };
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+const reducedMotion=()=>typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// Types text out a character at a time. Streamed text that extends the previous text keeps typing from where it was.
+function useTypewriter(text:string){
+  const [n,setN]=useState(text.length);const nRef=useRef(text.length);const prev=useRef(text);
+  useEffect(()=>{
+    const old=prev.current;prev.current=text;
+    if(reducedMotion()){nRef.current=text.length;setN(text.length);return;}
+    if(!(old&&text.startsWith(old))){nRef.current=0;setN(0);}
+    const id=setInterval(()=>{if(nRef.current>=text.length){clearInterval(id);return;}nRef.current=Math.min(text.length,nRef.current+(text.length-nRef.current>80?3:1));setN(nRef.current);},22);
+    return()=>clearInterval(id);
+  },[text]);
+  return text.slice(0,n);
 }
+// Counts a number up to its target; a new resetKey (a new level) restarts the count from zero.
+function useTickUp(target:number,resetKey:number){
+  const [value,setValue]=useState(target);const ref=useRef(target);const key=useRef(resetKey);
+  useEffect(()=>{
+    let from=ref.current;if(key.current!==resetKey){from=0;key.current=resetKey;}
+    const finish=()=>{ref.current=target;setValue(target);};
+    if(from===target||reducedMotion()){finish();return;}
+    const t0=performance.now();let raf=0;
+    const step=(t:number)=>{const p=Math.min(1,(t-t0)/700);const v=Math.round(from+(target-from)*(1-Math.pow(1-p,3)));ref.current=v;setValue(v);if(p<1)raf=requestAnimationFrame(step);};
+    raf=requestAnimationFrame(step);const safety=setTimeout(finish,900);
+    return()=>{cancelAnimationFrame(raf);clearTimeout(safety);};
+  },[target,resetKey]);
+  return value;
+}
+const Pixel=({d,size=16}:{d:string;size?:number})=><svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d}/></svg>;
+const GEAR='M6 1h4v2h2v1h1v2h2v4h-2v2h-1v1h-2v2H6v-2H4v-1H3v-2H1V6h2V4h1V3h2zM6 6v4h4V6z';
+const MIC='M6 1h4v8H6zM4 7h1v3h6V7h1v4H9v2h2v1H5v-1h2v-2H4z';
+const CROSS='M3 4h1V3h1v1h1v1h1v1h2V5h1V4h1V3h1v1h1v1h-1v1h-1v1h-1v2h1v1h1v1h1v1h-1v1h-1v-1h-1v-1h-1v-1H7v1H6v1H5v1H4v1H3v-1H2v-1h1v-1h1v-1h1V7H4V6H3V5H2V4z';
+const TICK='M12 3h2v2h-1v2h-1v2h-1v2h-1v2H7v-2H5V9H3V7h2v2h2V9h1V7h1V5h1V4h2z';
+function Portrait(){return <svg viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true"><path d="M4 5h6v5h12V5h6v16h-4v6H8v-6H4z" fill="#9a674a"/><path d="M6 7h4v6h12V7h4v13h-4v5H10v-5H6z" fill="#e6a36d"/><path d="M9 19h14v6H9z" fill="#fff0cf"/><path d="M10 14h3v3h-3zm9 0h3v3h-3zM15 20h2v2h-2z" fill="#44382c"/></svg>;}
+const LIST='M2 3h2v2H2zM6 3h8v2H6zM2 7h2v2H2zM6 7h8v2H6zM2 11h2v2H2zM6 11h8v2H6z';
+const GEM='M4 3h8v1h2v3h-1v2h-1v2h-1v2H9v1H7v-1H6v-2H5V9H4V7H3V4h1z';
+const PLUS='M7 3h2v4h4v2H9v4H7V9H3V7h4z';
+const SHELF_SLOTS=[496,523,550,577,604];
 
 export default function App(){
  const [state,setState]=useState<GameState>(blankState);
@@ -69,7 +88,15 @@ export default function App(){
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null);
  const [suggesting,setSuggesting]=useState(false);
  const suggestionSeq=useRef(0);
- const [active,setActive]=useState<'room'|'quests'|'memories'>('room');
+ const [menuOpen,setMenuOpen]=useState(false);
+ const [confirmReset,setConfirmReset]=useState(false);
+ const [trackerOpen,setTrackerOpen]=useState(true);
+ const [openMemory,setOpenMemory]=useState<string|null>(null);
+ const [freshMemory,setFreshMemory]=useState<string|null>(null);
+ const [brokenArt,setBrokenArt]=useState<Record<string,boolean>>({});
+ const [fx,setFx]=useState<{key:number;xp:number;level:number|null}|null>(null);
+ const worldSeq=useRef(0);
+ const [toast,setToast]=useState<{key:number;memoryId:string;xp:number}|null>(null);
  const connected=voiceState==='listening'||voiceState==='speaking';
  const running=connected||voiceState==='connecting';
  const {sprite,quests,memories}=state;
@@ -77,20 +104,20 @@ export default function App(){
  const daily=quests.filter(q=>q.day===today||q.status==='active');
  const displayQuests=daily;
  const completed=displayQuests.filter(q=>q.status==='done').length;
- const points=displayQuests.reduce((s,q)=>s+q.effort,0),earned=displayQuests.filter(q=>q.status==='done').reduce((s,q)=>s+q.effort,0),minutes=displayQuests.reduce((s,q)=>s+q.minutes,0);
  const mood:SpriteMood=celebrating?'celebrating':voiceState==='speaking'?'talking':voiceState==='listening'?'listening':'idle';
- const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric',timeZone:'Asia/Singapore'}).format(new Date());
  function applyState(next:GameState){stateRef.current=next;setState(next);}
  async function refreshConfig(){try{const cfg=await api<VoiceConfig>('/api/live-config'+query);setVoiceConfig(cfg);}catch(e){setError(errText(e));}}
  async function load(){setError('');try{const next=await api<GameState>('/api/state'+query);applyState(next);setLoaded(true);await refreshConfig();}catch(e){setError(errText(e));}}
  useEffect(()=>{let alive=true;const path='/voice/live-client.js';import(/* @vite-ignore */ path).then(m=>{if(alive){ctor.current=m.LiveSession;void load();}}).catch(e=>{if(alive)setError('Voice module could not load: '+errText(e));});return()=>{alive=false;session.current?.stop();session.current=null;};},[]);
  useEffect(()=>{if(!celebrating)return;const t=setTimeout(()=>setCelebrating(false),2500);return()=>clearTimeout(t);},[celebrating,reward]);
- function go(section:'room'|'quests'|'memories'){setActive(section);document.getElementById(section)?.scrollIntoView({behavior:'smooth',block:'start'});}
+ useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),9000);return()=>clearTimeout(t);},[toast]);
+ useEffect(()=>{if(!fx)return;const t=setTimeout(()=>setFx(null),2600);return()=>clearTimeout(t);},[fx]);
+ useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key!=='Escape')return;if(preview)cancel();else if(openMemory)setOpenMemory(null);else if(menuOpen){setMenuOpen(false);setConfirmReset(false);}};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);});
  function stopVoice(){const s=session.current;session.current=null;s?.stop();setVoiceState('closed');setMuted(false);setModelLevel(0);setMicLevel(0);void refreshConfig();}
  function startVoice(){
    if(!ctor.current||!voiceConfig||!loaded){setError('Still connecting to your world. Try again shortly.');return;}
    session.current?.stop();
-   setError('');setVoiceState('connecting');setMuted(false);setMessage('Opening our little conversation…');setUserText('');
+   setError('');setVoiceState('connecting');setMuted(false);setMessage('Opening our little conversation…');setUserText('');setCelebrating(false);setFx(null);
    let s:VoiceSession;
    try{s=new ctor.current({...voiceConfig,onToolCall:async(name,args)=>{
       if(session.current!==s)return {status:'dismissed',note:'Session closed.'};
@@ -100,9 +127,10 @@ export default function App(){
         if(!draft.length)return {status:'error',note:'No valid quests'};
         setPreview({kind:'quests',quests:draft});
       }else if(name==='log_activity'){
-        const titles=Array.isArray(args.completed_quest_titles)?args.completed_quest_titles.map(String).map(norm).filter(Boolean):[];
+        const rawTitles=Array.isArray(args.completed_quest_titles)?args.completed_quest_titles.map(String).map(t=>t.trim().slice(0,80)).filter(Boolean):[];
+        const titles=rawTitles.map(norm).filter(Boolean);
         const matches=stateRef.current.quests.filter(q=>q.status==='active'&&titles.some(t=>t===norm(q.title)||norm(q.title).includes(t)||t.includes(norm(q.title)))).map(q=>q.id);
-        setPreview({kind:'activity',activity:{summary:String(args.summary??'').slice(0,300),category:category(args.category),questIds:matches,memoryTitle:String(args.memory_title??'').slice(0,60)}});
+        setPreview({kind:'activity',activity:{summary:String(args.summary??'').slice(0,300),category:category(args.category),questIds:matches,questTitles:rawTitles,memoryTitle:String(args.memory_title??'').slice(0,60)}});
       }else return {status:'error',note:'Unknown tool'};
       return {status:'shown_to_player',note:'Waiting for the player to confirm on screen.'};
    }});}catch(e){setError(errText(e));setVoiceState('closed');return;}
@@ -118,7 +146,7 @@ export default function App(){
  }
  function sendTyped(e:FormEvent){e.preventDefault();if(!typed.trim()||!session.current?.ready)return;session.current.sendText(typed.trim());setTyped('');}
  function cancel(){if(busyRef.current)return;setPreview(null);session.current?.sendText('[The player dismissed the card.]');}
- function manualActivity(q?:Quest){setPreview({kind:'activity',activity:{summary:q?'Completed '+q.title:'',category:q?.category??'other',questIds:q?[q.id]:[],memoryTitle:''}});}
+ function manualActivity(q?:Quest){setPreview({kind:'activity',activity:{summary:q?'Completed '+q.title:'',category:q?.category??'other',questIds:q?[q.id]:[],questTitles:[],memoryTitle:''}});}
  async function confirm(e:FormEvent){
    e.preventDefault();if(!preview||busyRef.current||!loaded)return;
    if(preview.kind==='quests'&&preview.quests.some(q=>!q.title.trim())){setError('Give every quest a title.');return;}
@@ -131,42 +159,132 @@ export default function App(){
        session.current?.sendText('[The player confirmed the quests. '+result.added.length+' added.]');
      }else{
        const a=preview.activity;
-       const result=await api<{state:GameState;reward:Reward|null;duplicate:boolean}>('/api/activities/confirm',{player,summary:a.summary.trim(),category:a.category,questTitles:[],questIds:a.questIds,memoryTitle:a.memoryTitle.trim()||undefined});
+       // Titles from the voice tool go to the server, except ones matching a quest the player unticked on the page.
+       const unticked=stateRef.current.quests.filter(q=>q.status==='active'&&!a.questIds.includes(q.id)).map(q=>norm(q.title));
+       const questTitles=a.questTitles.filter(t=>{const n=norm(t);return n&&!unticked.some(u=>u===n||u.includes(n)||n.includes(u));});
+       const result=await api<{state:GameState;reward:Reward|null;duplicate:boolean}>('/api/activities/confirm',{player,summary:a.summary.trim(),category:a.category,questTitles,questIds:a.questIds,memoryTitle:a.memoryTitle.trim()||undefined});
        applyState(result.state);setPreview(null);
        if(result.duplicate){setMessage('That moment is already logged. No extra XP was awarded.');session.current?.sendText('[The activity was already logged. No additional reward.]');}
-       else if(result.reward){const r=result.reward;setReward(r);setCelebrating(r.xp>0);setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
+       else if(result.reward){const r=result.reward;setReward(r);setCelebrating(r.xp>0);setFx({key:Date.now(),xp:r.xp,level:r.levelUp?r.levelAfter:null});if(r.memory){setToast({key:Date.now(),memoryId:r.memory.id,xp:r.xp});setFreshMemory(r.memory.id);void makeSouvenir(r.memory.id);}setMessage(r.levelUp?'We levelled up! Look at our little world growing.':r.memory?'A new memory for our shelf!':'Another little adventure complete.');session.current?.sendText('[The player confirmed. Reward: '+r.xp+' XP, level '+r.levelAfter+(r.memory?', new memory '+JSON.stringify(r.memory.title):'')+'.]');void tomorrow();}
      }
      void refreshConfig();
    }catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}
  }
  async function tomorrow(){const n=++suggestionSeq.current;setSuggestion(null);setSuggesting(true);try{const s=await api<Suggestion>('/api/suggestion'+query);if(n===suggestionSeq.current)setSuggestion(s);}catch(e){if(n===suggestionSeq.current)setError(errText(e));}finally{if(n===suggestionSeq.current)setSuggesting(false);}}
- async function reset(){if(busyRef.current||!window.confirm('Reset this demo world, quests and memories?'))return;stopVoice();busyRef.current=true;setBusy(true);setError('');try{applyState(await api<GameState>('/api/reset'+query,{}));setReward(null);setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
+ async function makeSouvenir(id:string){const w=worldSeq.current;try{const r=await api<{memory:Memory}>('/api/memories/'+encodeURIComponent(id)+'/souvenir',{player});const made=r.memory?.souvenir;if(w!==worldSeq.current||!made?.imageUrl)return;const cur=stateRef.current;applyState({...cur,memories:cur.memories.map(m=>m.id===id?{...m,souvenir:made}:m)});}catch{/* the emoji souvenir stays */}}
+ async function reset(){if(busyRef.current)return;setMenuOpen(false);setConfirmReset(false);stopVoice();busyRef.current=true;setBusy(true);setError('');try{worldSeq.current++;applyState(await api<GameState>('/api/reset'+query+'&seed=demo',{}));setReward(null);setFx(null);setToast(null);setOpenMemory(null);setFreshMemory(null);setBrokenArt({});setCelebrating(false);setPreview(null);setSuggestion(null);suggestionSeq.current++;setSuggesting(false);setMessage('A fresh little adventure awaits.');await refreshConfig();}catch(e){setError(errText(e));}finally{busyRef.current=false;setBusy(false);}}
  function patchQuest(i:number,patch:Partial<DraftQuest>){setPreview(p=>p?.kind==='quests'?{...p,quests:p.quests.map((q,j)=>j===i?{...q,...patch}:q)}:p);}
  function patchActivity(patch:Partial<Activity>){setPreview(p=>p?.kind==='activity'?{...p,activity:{...p.activity,...patch}}:p);}
- return <div className="app">
- <aside className="sidebar"><button className="brand" onClick={()=>go('room')} aria-label="Daylings home"><span className="brand-icon"><Icon name="leaf" size={25}/></span><span>daylings<span className="brand-period">.</span><small>YOUR LITTLE WORLD</small></span></button>
- <div className="sidebar-content"><p className="nav-label">PLAY & GROW</p><nav aria-label="Main navigation">{([{id:'room',label:'My room',icon:'room'},{id:'quests',label:'Daily quests',icon:'quest'},{id:'memories',label:'Memories',icon:'memory'}] as const).map(n=><button key={n.id} onClick={()=>go(n.id)} className={'nav-item '+(active===n.id?'active':'')} aria-label={n.label}><Icon name={n.icon}/>{n.label}<span className="nav-dot"/></button>)}</nav><div className="side-note"><span className="tiny-spark"><Icon name="spark" size={16}/></span><p>Small days.<br/>Big little adventures.</p><small>Make room for the things that matter.</small></div></div>
- <div className="sidebar-footer"><span className={'preview-dot '+(loaded?'connected':'')}/><div><b>{loaded?'Your world is ready':'Connecting'}</b><small>Gemini 4 Live companion</small></div></div></aside>
- <main className="main-content">
- <header className="topbar"><div><div className="overline"><Icon name="leaf" size={14}/> A NEW LITTLE DAY</div><h1>Good to see you, adventurer.</h1><p>{date} <span className="separator">·</span> Let's grow something good today.</p></div><div className="top-level"><span className="level-icon"><Icon name="spark" size={22}/></span><div><small>YOUR DAYLING</small><strong>Level {sprite.level}</strong></div><span className="level-xp">{sprite.xp}/{sprite.xpToNext} XP</span></div></header>
- {error&&<div className="status-banner" role="alert"><span>{error}</span><button onClick={()=>{setError('');if(!loaded)void load();}}>Dismiss{!loaded?' / retry':''}</button></div>}
- <div className="dashboard-grid"><section id="room" className="room-section"><div className="section-heading"><div><div className="eyebrow">01 / YOUR WORLD</div><h2>Home sweet home.</h2></div><span className="soft-tag"><span className="sun-dot"/> Daytime</span></div>
- <div className="room-card"><div className="room-scene"><RoomPreview mood={mood} memoryCount={memories.length} spot={sprite.spot} audioLevel={modelLevel}/><div className="room-label"><span className="room-label-dot"/> {sprite.name}'s room</div><div className="room-level">LV. {sprite.level}</div><div className="room-progress" role="progressbar" aria-label="Level XP" aria-valuenow={sprite.xp} aria-valuemax={sprite.xpToNext} aria-valuemin={0}><span style={{width:Math.min(100,sprite.xp/Math.max(1,sprite.xpToNext)*100)+'%'}}/></div></div>
- <div className="room-dialogue"><div className="avatar"><svg viewBox="0 0 32 32" shapeRendering="crispEdges" aria-hidden="true"><path d="M4 5h6v5h12V5h6v16h-4v6H8v-6H4z" fill="#9a674a"/><path d="M6 7h4v6h12V7h4v13h-4v5H10v-5H6z" fill="#e6a36d"/><path d="M9 19h14v6H9z" fill="#fff0cf"/><path d="M10 14h3v3h-3zm9 0h3v3h-3zM15 20h2v2h-2z" fill="#44382c"/></svg></div><div className="speech"><div className="speech-name">{sprite.name.toUpperCase()} <span>· {celebrating?'Celebrating!':voiceState==='speaking'?'Speaking':voiceState==='listening'?'Listening':'Your little companion'}</span></div><p aria-live="polite">{message}</p></div></div>
- {reward&&<div className="reward-banner" role="status">✦ +{reward.xp} XP {reward.levelUp?' · Level '+reward.levelAfter+' unlocked!':''}{reward.memory?' · '+reward.memory.title:''}</div>}
- <div className="room-actions">{!running?<button className="primary-button" disabled={!loaded||!voiceConfig} onClick={startVoice}><Icon name="mic" size={19}/> Talk to {sprite.name}</button>:<button className="primary-button" onClick={stopVoice}><Icon name="close" size={19}/> End conversation</button>}<button className="secondary-button" disabled={!loaded||busy} onClick={()=>manualActivity()}><Icon name="plus" size={19}/> Log a moment</button></div>
- {running&&<div className="voice-panel"><div className={'voice-status '+voiceState}><span className="voice-orb"/>{voiceState==='connecting'?'Connecting to Gemini Live…':voiceState==='speaking'?sprite.name+' is speaking':muted?'Microphone muted':'Listening to you'}<div className="voice-meter"><span style={{width:Math.min(100,(voiceState==='speaking'?modelLevel:micLevel)*350)+'%'}}/></div></div><div className="voice-controls"><button className="secondary-button small" disabled={!connected} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}>{muted?'Unmute mic':'Mute mic'}</button><button className="secondary-button small stop" onClick={stopVoice}>Stop</button></div><form className="typed-row" onSubmit={sendTyped}><input className="typed-input" aria-label="Type to your Dayling" placeholder="Or type a little message…" value={typed} onChange={e=>setTyped(e.target.value)} disabled={!connected}/><button className="secondary-button small" disabled={!connected||!typed.trim()}>Send</button></form>{userText&&<div className="transcript">You: {userText}</div>}</div>}</div>
- <div className="below-room"><span><Icon name="spark" size={16}/> Your real life is the adventure.</span><span>Every little thing counts.</span></div></section>
- <section id="quests"><div className="section-heading"><div><div className="eyebrow">02 / TODAY</div><h2>Daily quests.</h2></div><button className="icon-button" disabled={!loaded||!voiceConfig} title="Plan quests" aria-label="Plan quests" onClick={()=>{if(!running)startVoice();else session.current?.sendText('Help me plan my quests for today.');}}><Icon name="plus"/></button></div>
- <div className="quest-card"><div className="quest-progress"><div><span className="eyebrow">YOUR DAILY SPRINT</span><strong>{completed}<span>/{displayQuests.length}</span></strong><small>quests completed</small></div><span className="progress-medal"><Icon name="leaf" size={29}/></span></div><div className="bar-track"><span style={{width:displayQuests.length?completed/displayQuests.length*100+'%':'0%'}}/></div><div className="sprint-meta"><span>{earned}/{points} story points</span><span><Icon name="clock" size={13}/> {duration(minutes)} estimated</span></div>
- <div className="task-list">{displayQuests.length?displayQuests.map(q=><div className={'task '+(q.status==='done'?'done':'')} key={q.id}><button className="task-check" disabled={q.status==='done'||busy} aria-label={q.status==='done'?'Completed '+q.title:'Log completion: '+q.title} onClick={()=>manualActivity(q)}>{q.status==='done'?<Icon name="check" size={18}/>:<span/>}</button><div className="task-copy"><strong>{q.title}</strong><small><span className={'category-dot '+q.category}/>{q.category} · {duration(q.minutes)} · {q.priority}</small></div><div className="task-points"><b>{q.effort}</b><small>SP</small></div></div>):<p className="empty-quests">No quests yet. Tell {sprite.name} what you're planning today.</p>}</div><button className="text-button" disabled={!loaded||!voiceConfig} onClick={()=>running?session.current?.sendText('Help me plan today.'):startVoice()}><Icon name="spark" size={16}/> Plan with {sprite.name} <Icon name="arrow" size={16}/></button></div>
- <div className="tip-card"><div className="tip-icon"><Icon name="moon" size={22}/></div><div><strong>Rest is part of the quest.</strong><p>Your world grows with experiences, not just completed tasks.</p></div></div>
- {(suggesting||suggestion)&&<div className="suggestion-card"><div className="eyebrow">A LITTLE PLAN FOR TOMORROW</div>{suggesting?<p>Thinking about your day…</p>:<><strong>{suggestion?.suggestion}</strong><small>{suggestion?.reason}</small><small>{suggestion?.model?'Suggested by Gemini':'General fallback suggestion'}</small></>}</div>}</section></div>
- <section id="memories" className="memories-section"><div className="section-heading"><div><div className="eyebrow">03 / LITTLE TREASURES</div><h2>Memory shelf.</h2><p>Moments from your world, kept in ours.</p></div><button className="secondary-button small" disabled={!loaded||busy} onClick={()=>manualActivity()}><Icon name="plus" size={16}/> Add memory</button></div><div className="memory-grid">{memories.length?[...memories].reverse().map(m=><article className="memory-card" key={m.id}><span className="memory-art" aria-hidden="true">{m.souvenir.emoji}</span><div><h3>{m.title}</h3><p>{m.note}</p><small>{m.date} · {m.souvenir.label}</small></div></article>):<div className="memory-empty"><span className="memory-art"><Icon name="memory" size={28}/></span><div><h3>A shelf full of possibilities.</h3><p>Log a meal, an adventure or a moment worth remembering.</p></div><button className="text-button" disabled={!loaded||busy} onClick={()=>manualActivity()}>Make a memory <Icon name="arrow" size={16}/></button></div>}</div></section>
- <footer>Made for little moments. <button className="reset-button" disabled={!loaded||busy} onClick={()=>void reset()}>Reset demo</button><span>DAYLINGS / GEMINI LIVE</span></footer></main>
- {preview&&<div className="modal-backdrop" onClick={cancel}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-heading" onClick={e=>e.stopPropagation()}><button className="icon-button modal-close" disabled={busy} onClick={cancel} aria-label="Close"><Icon name="close"/></button><div className="modal-icon"><Icon name={preview.kind==='quests'?'quest':'memory'} size={29}/></div><div className="eyebrow">YOUR CHOICE · CONFIRM BEFORE SAVING</div><h2 id="modal-heading">{preview.kind==='quests'?'Plan our adventure.':'Keep this moment.'}</h2><p className="modal-intro">{preview.kind==='quests'?'Adjust the quests, effort and estimated time before saving your plan.':'Review your activity. Choose any quests you finished and a memory title if you want a souvenir.'}</p>
- {error&&<div className="inline-error" role="alert">{error}</div>}
- <form onSubmit={confirm}>{preview.kind==='quests'?<div>{preview.quests.map((q,i)=><div key={i} className="proposal-edit"><label className="wide">Quest<input required maxLength={80} value={q.title} disabled={busy} onChange={e=>patchQuest(i,{title:e.target.value})}/></label><label>Category<select value={q.category} disabled={busy} onChange={e=>patchQuest(i,{category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Effort<select value={q.effort} disabled={busy} onChange={e=>patchQuest(i,{effort:Number(e.target.value)})}>{efforts.map(n=><option key={n}>{n}</option>)}</select></label><label>Minutes<input required type="number" min={5} max={600} value={q.minutes} disabled={busy} onChange={e=>patchQuest(i,{minutes:Number(e.target.value)})}/></label><label>Priority<select value={q.priority} disabled={busy} onChange={e=>patchQuest(i,{priority:e.target.value as Priority})}><option>high</option><option>medium</option><option>low</option></select></label></div>)}</div>:<>
- <label htmlFor="activity">What happened?</label><textarea id="activity" required maxLength={300} rows={3} disabled={busy} value={preview.activity.summary} onChange={e=>patchActivity({summary:e.target.value})}/><label htmlFor="category">Category</label><select id="category" value={preview.activity.category} disabled={busy} onChange={e=>patchActivity({category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select><label>Completed quests</label>{quests.filter(q=>q.status==='active').map(q=><label key={q.id} className="quest-match"><input type="checkbox" disabled={busy} checked={preview.activity.questIds.includes(q.id)} onChange={e=>patchActivity({questIds:e.target.checked?[...preview.activity.questIds,q.id]:preview.activity.questIds.filter(id=>id!==q.id)})}/>{q.title}</label>)}<label htmlFor="memory-title">Memory title (optional)</label><input id="memory-title" maxLength={60} value={preview.activity.memoryTitle} disabled={busy} onChange={e=>patchActivity({memoryTitle:e.target.value})} placeholder="Ramen night"/><p className="modal-note">A named memory unlocks a standard souvenir. Rewards are calculated by the game server.</p></>}
- <div className="confirmation-actions"><button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancel</button><button className="primary-button" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Confirm quests':'Confirm moment'} <Icon name="check" size={17}/></button></div></form></section></div>}</div>;
+ const shownLine=useTypewriter(message);
+ const shownXp=useTickUp(sprite.xp,sprite.level);
+ const xpFill=Math.min(1,shownXp/Math.max(1,sprite.xpToNext));
+ const shelf=memories.slice(-SHELF_SLOTS.length);
+ const memoryIndex=openMemory?memories.findIndex(m=>m.id===openMemory):-1;
+ const memoryCard=memoryIndex>=0?memories[memoryIndex]:null;
+ const pipAt=spotPosition(sprite.spot);
+ const toastMemory=toast?memories.find(m=>m.id===toast.memoryId)??null:null;
+ const stateLabel=celebrating?'celebrating':voiceState==='connecting'?'waking up':voiceState==='speaking'?'speaking':voiceState==='listening'?(muted?'mic muted':'listening'):'';
+ const art=(m:Memory,big=false)=>m.souvenir.imageUrl&&!brokenArt[m.id]
+   ?<img key={m.souvenir.imageUrl} className="souvenir-img" src={m.souvenir.imageUrl} alt="" draggable={false} onError={()=>setBrokenArt(b=>({...b,[m.id]:true}))}/>
+   :<span className={big?'souvenir-emoji big':'souvenir-emoji'} aria-hidden="true">{m.souvenir.emoji}</span>;
+ return <div className="game">
+  <div className="stage">
+   <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel}/>
+   {shelf.map((m,i)=><button key={m.id} className={'souvenir'+(m.id===freshMemory?' drop':'')} style={{left:SHELF_SLOTS[i]/7.2+'%'}} aria-label={'Memory: '+m.title} title={m.title} onClick={()=>setOpenMemory(m.id)}>{art(m)}</button>)}
+   {(suggesting||suggestion)&&<div className="thought" role="status" style={{left:(pipAt[0]+48)/7.2+'%',top:(pipAt[1]-34)/4.4+'%'}}>
+     {suggesting?<p className="thought-dots">…</p>:<><p><b>Tomorrow:</b> {suggestion?.suggestion}</p>{suggestion?.reason&&<small>{suggestion.reason}</small>}</>}
+     <button className="thought-close" aria-label="Dismiss thought" onClick={()=>{suggestionSeq.current++;setSuggesting(false);setSuggestion(null);}}><Pixel d={CROSS} size={12}/></button>
+   </div>}
+  </div>
+
+  <div className="hud hud-tl panel">
+   <div className="level-badge" aria-label={'Level '+sprite.level}><small>LV</small><b>{sprite.level}</b></div>
+   <div className="xp">
+    <div className="xp-name">{sprite.name}</div>
+    <div className="xp-bar" role="progressbar" aria-label="Level XP" aria-valuenow={sprite.xp} aria-valuemax={sprite.xpToNext} aria-valuemin={0}><span style={{transform:'scaleX('+xpFill+')'}}/></div>
+    <div className="xp-num">{shownXp}/{sprite.xpToNext} XP</div>
+   </div>
+   {fx&&fx.xp>0&&<div key={fx.key} className="xp-gain" role="status">+{fx.xp} XP</div>}
+  </div>
+
+  <div className="hud hud-tr">
+   <section className="panel tracker" aria-label="Quests">
+    <button className="tracker-head" aria-expanded={trackerOpen} onClick={()=>setTrackerOpen(o=>!o)}><span>Quests</span><span>{completed}/{displayQuests.length} {trackerOpen?'−':'+'}</span></button>
+    {trackerOpen&&<>{displayQuests.length?<ul className="tracker-list">{displayQuests.map(q=><li key={q.id} className={q.status==='done'?'done':''}>
+      <button className="tick" disabled={q.status==='done'||busy||!loaded} aria-label={q.status==='done'?'Completed '+q.title:'Log completion: '+q.title} onClick={()=>manualActivity(q)}>{q.status==='done'&&<Pixel d={TICK} size={12}/>}</button>
+      <span className="q-title" title={q.title+' · '+q.category+' · '+duration(q.minutes)+' · '+q.priority}>{q.title}</span>
+      {q.status==='done'?<span className="stamp">DONE</span>:<span className="q-xp">+{q.rewardXp}</span>}</li>)}</ul>
+      :<p className="tracker-empty">No quests yet. Tell {sprite.name} your plans.</p>}
+     <button className="tracker-plan" disabled={!loaded||!voiceConfig} onClick={()=>running?session.current?.sendText('Help me plan today.'):startVoice()}>Plan with {sprite.name}</button></>}
+   </section>
+  </div>
+
+  <div className="hud hud-top">
+   {error&&!preview&&<div className="panel hud-error" role="alert"><span>{error}</span><button className="btn small" onClick={()=>{setError('');if(!loaded)void load();}}>{loaded?'Dismiss':'Retry'}</button></div>}
+   {toastMemory&&toast&&<button key={toast.key} className="panel unlock" onClick={()=>{setOpenMemory(toastMemory.id);setToast(null);}}><span className="unlock-art">{art(toastMemory,true)}</span><span className="unlock-text"><small>Collectible unlocked</small><b>{toastMemory.title}</b><i>+{toast.xp} XP</i></span></button>}
+  </div>
+  {fx?.level&&<div key={fx.key} className="level-banner" role="status"><span>LEVEL {fx.level}</span></div>}
+
+  <div className="hud hud-bottom">
+   <div className="panel dialogue">
+    <div className="portrait"><Portrait/></div>
+    <div className="dialogue-body">
+     <div className="nameplate">{sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>
+     {running&&userText&&<div className="you-line">You: {userText}</div>}
+     <div className="line"><p aria-hidden="true">{shownLine}{shownLine.length<message.length&&<span className="caret"/>}</p></div>
+     <p className="sr-only" aria-live="polite">{message}</p>
+     {running&&<form className="typed-row" onSubmit={sendTyped}><input className="field" aria-label={'Type to '+sprite.name} placeholder="Or type instead…" value={typed} onChange={e=>setTyped(e.target.value)} disabled={!connected}/><button className="btn small" disabled={!connected||!typed.trim()}>Send</button></form>}
+    </div>
+   </div>
+  </div>
+
+  <nav className="dock" aria-label="Game controls">
+   <button className="dock-btn" aria-pressed={trackerOpen} onClick={()=>setTrackerOpen(o=>!o)}><Pixel d={LIST} size={24}/><span>Quests</span></button>
+   <button className="dock-btn" disabled={!memories.length} onClick={()=>setOpenMemory(memories[memories.length-1].id)}><Pixel d={GEM} size={24}/><span>Shelf</span></button>
+   {running&&<button className="dock-btn mini" disabled={!connected} aria-pressed={muted} onClick={()=>{session.current?.setMuted(!muted);setMuted(!muted);}}><span>{muted?'Unmute':'Mute'}</span></button>}
+   {!running?<button className="talk" disabled={!loaded||!voiceConfig} onClick={startVoice}><Pixel d={MIC} size={34}/><span>Talk</span></button>
+   :<div className={'talk live '+voiceState} role="status"><span>{voiceState==='connecting'?'Waking…':voiceState==='speaking'?'Speaking':muted?'Muted':'Listening'}</span><span className="meter"><span style={{transform:'scaleX('+Math.min(1,(voiceState==='speaking'?modelLevel:muted?0:micLevel)*3.5)+')'}}/></span></div>}
+   {running&&<button className="dock-btn mini danger" onClick={stopVoice}><span>End</span></button>}
+   <button className="dock-btn" disabled={!loaded||busy} onClick={()=>manualActivity()}><Pixel d={PLUS} size={24}/><span>Log</span></button>
+   <div className="menu-wrap">
+    <button className="dock-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={()=>{setMenuOpen(o=>!o);setConfirmReset(false);}}><Pixel d={GEAR} size={24}/><span>Menu</span></button>
+    {menuOpen&&<div className="panel menu">
+     {!confirmReset?<>
+      <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
+      <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
+     </>:<>
+      <p className="menu-ask">Reset the room, quests and memories?</p>
+      <button className="menu-item danger" disabled={busy} onClick={()=>void reset()}>Yes, reset</button>
+      <button className="menu-item" onClick={()=>setConfirmReset(false)}>Keep playing</button>
+     </>}
+    </div>}
+   </div>
+  </nav>
+
+
+  {memoryCard&&<div className="overlay" onClick={()=>setOpenMemory(null)}><section className="panel memory-card" role="dialog" aria-modal="true" aria-labelledby="memory-heading" onClick={e=>e.stopPropagation()}>
+   <button className="icon-btn close" autoFocus aria-label="Close" onClick={()=>setOpenMemory(null)}><Pixel d={CROSS}/></button>
+   <div className="memory-art">{art(memoryCard,true)}</div>
+   <h2 id="memory-heading">{memoryCard.title}</h2>
+   {memoryCard.note&&<p>{memoryCard.note}</p>}
+   <small>{memoryCard.date} · {memoryCard.souvenir.label}</small>
+   {memories.length>1&&<div className="pager"><button className="btn small" disabled={memoryIndex<=0} onClick={()=>setOpenMemory(memories[memoryIndex-1].id)}>Older</button><span>{memoryIndex+1}/{memories.length}</span><button className="btn small" disabled={memoryIndex>=memories.length-1} onClick={()=>setOpenMemory(memories[memoryIndex+1].id)}>Newer</button></div>}
+  </section></div>}
+
+  {preview&&<div className="overlay" onClick={cancel}><section className={'sheet '+(preview.kind==='quests'?'scroll':'journal')} role="dialog" aria-modal="true" aria-labelledby="sheet-heading" onClick={e=>e.stopPropagation()}>
+   <button className="icon-btn close" disabled={busy} onClick={cancel} aria-label="Close"><Pixel d={CROSS}/></button>
+   <h2 id="sheet-heading">{preview.kind==='quests'?'Quest scroll':'Journal page'}</h2>
+   <p className="sheet-intro">{preview.kind==='quests'?'Change anything you like, then accept.':'Tick what you finished. Name the memory to keep a souvenir.'}</p>
+   {error&&<div className="inline-error" role="alert">{error}</div>}
+   <form onSubmit={confirm}>{preview.kind==='quests'?<div className="sheet-body">{preview.quests.map((q,i)=><div key={i} className="proposal-edit"><label className="wide">Quest<input className="field" required maxLength={80} autoFocus={i===0} value={q.title} disabled={busy} onChange={e=>patchQuest(i,{title:e.target.value})}/></label><label>Category<select className="field" value={q.category} disabled={busy} onChange={e=>patchQuest(i,{category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Effort<select className="field" value={q.effort} disabled={busy} onChange={e=>patchQuest(i,{effort:Number(e.target.value)})}>{efforts.map(n=><option key={n}>{n}</option>)}</select></label><label>Minutes<input className="field" required type="number" min={5} max={600} value={q.minutes} disabled={busy} onChange={e=>patchQuest(i,{minutes:Number(e.target.value)})}/></label><label>Priority<select className="field" value={q.priority} disabled={busy} onChange={e=>patchQuest(i,{priority:e.target.value as Priority})}><option>high</option><option>medium</option><option>low</option></select></label></div>)}</div>
+   :<div className="sheet-body journal-fields">
+    <label htmlFor="activity">What happened?</label><textarea id="activity" className="field" required maxLength={300} rows={3} autoFocus disabled={busy} value={preview.activity.summary} onChange={e=>patchActivity({summary:e.target.value})}/>
+    <label htmlFor="category">Category</label><select id="category" className="field" value={preview.activity.category} disabled={busy} onChange={e=>patchActivity({category:category(e.target.value)})}>{categories.map(c=><option key={c}>{c}</option>)}</select>
+    {quests.some(q=>q.status==='active')&&<span className="label">Quests finished</span>}
+    {quests.filter(q=>q.status==='active').map(q=><label key={q.id} className="quest-match"><input type="checkbox" disabled={busy} checked={preview.activity.questIds.includes(q.id)} onChange={e=>patchActivity({questIds:e.target.checked?[...preview.activity.questIds,q.id]:preview.activity.questIds.filter(id=>id!==q.id)})}/>{q.title}</label>)}
+    <label htmlFor="memory-title">Memory title (optional)</label><input id="memory-title" className="field" maxLength={60} value={preview.activity.memoryTitle} disabled={busy} onChange={e=>patchActivity({memoryTitle:e.target.value})} placeholder="Ramen night"/>
+   </div>}
+   <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
+  </section></div>}
+ </div>;
 }
