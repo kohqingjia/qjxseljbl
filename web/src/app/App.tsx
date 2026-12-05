@@ -122,9 +122,9 @@ export default function App(){
  const [buddyOpen,setBuddyOpen]=useState(false);
  const [openMemory,setOpenMemory]=useState<string|null>(null);
  const [shelfZoom,setShelfZoom]=useState(false);
- useEffect(()=>{if(!openMemory)setShelfZoom(false);},[openMemory]);
+ useEffect(()=>{if(!shelfZoom)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('.memory-card'))setShelfZoom(false);};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[shelfZoom]);
  // At home the camera pushes in on the shelf first; in any other scene the shelf is just a pop-up.
- function openShelf(){const id=memories[memories.length-1]?.id;if(!id)return;const away=!!document.querySelector('.room-scene,.public-place-art');const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(away||calm){setOpenMemory(id);return;}setShelfZoom(true);window.setTimeout(()=>setOpenMemory(id),520);}
+ function openShelf(){const id=memories[memories.length-1]?.id;if(!id)return;const away=!!document.querySelector('.room-scene,.public-place-art');if(away){setOpenMemory(id);return;}setShelfZoom(z=>!z);}
  // Any memory still showing the plain emoji (for example ones that came from calendar quests) gets its own Gemini-drawn trophy, a few per visit.
  const drawn=useRef(new Set<string>());const drawing=useRef(false);const [,setTrophyTick]=useState(0);
  useEffect(()=>{if(!loaded||drawing.current||drawn.current.size>=4)return;const m=[...memories].reverse().find(x=>!x.souvenir?.imageUrl&&!drawn.current.has(x.id));if(!m)return;drawn.current.add(m.id);drawing.current=true;void makeSouvenir(m.id).finally(()=>{window.setTimeout(()=>{drawing.current=false;setTrophyTick(t=>t+1);},20000);});});
@@ -230,6 +230,7 @@ export default function App(){
    ?<img key={m.souvenir.imageUrl} className="souvenir-img" src={m.souvenir.imageUrl} alt="" draggable={false} onError={()=>setBrokenArt(b=>({...b,[m.id]:true}))}/>
    :<span className={big?'souvenir-emoji big':'souvenir-emoji'} aria-hidden="true">{m.souvenir.emoji}</span>;
  return <div className="game">
+  {shelfZoom&&<div className="shelf-bar"><span>Pick a trophy to open its memory</span><button type="button" className="btn small" onClick={()=>setShelfZoom(false)}>Back to room</button></div>}
   <div className={'stage'+(shelfZoom?' shelf-zoom':'')}><RoomStage player={player} state={state} onState={s=>{applyState(s);void refreshConfig();}} mood={mood} audioLevel={modelLevel}><PublicPlaceTravel avatarUrl={state.profile?.avatarUrl} mood={mood} audioLevel={modelLevel}>
    <RoomPreview mood={mood} spot={sprite.spot} audioLevel={modelLevel} growth={{level:sprite.level,theme:state.profile?.homeTheme?.key,attributes:state.stats?.attributes,memoryCount:memories.length}}/>
    <HomeHotspots disabled={!loaded||busy||!!preview} onFocus={()=>setSprintOpen('focus')} onJournal={()=>setSheetTab('journal')} onReflect={()=>setSprintOpen('velocity')} onMail={()=>setDeskOpen(true)} onCamera={()=>manualActivity(undefined,true)}/>
@@ -245,7 +246,7 @@ export default function App(){
   <div className="hud hud-tl panel">
    <button className="level-badge" aria-label={'Level '+sprite.level+'. Open character sheet'} aria-haspopup="dialog" disabled={!loaded} onClick={()=>setSheetTab('character')}><small>LV</small><b>{sprite.level}</b></button>
    <div className="xp">
-    <div className="xp-name">{sprite.name}</div>
+    <div className="xp-name">{state.profile?.name||sprite.name}</div>
     <div className="xp-bar" role="progressbar" aria-label="Level XP" aria-valuenow={sprite.xp} aria-valuemax={sprite.xpToNext} aria-valuemin={0}><span style={{transform:'scaleX('+xpFill+')'}}/></div>
     <div className="xp-num">{shownXp}/{sprite.xpToNext} XP</div>
    </div>
@@ -280,7 +281,7 @@ export default function App(){
     <button className="lw-chat-toggle" type="button" aria-label={chatMin?"Expand dialogue":"Minimise dialogue"} onClick={e=>{e.stopPropagation();setChatMin(v=>!v);}}>{chatMin?"＋":"−"}</button>
     <div className="portrait"><AvatarPortrait><Portrait/></AvatarPortrait></div>
     <div className="dialogue-body">
-     <div className="nameplate">{sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>
+     <div className="nameplate">{state.profile?.name||sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>
      {running&&userText&&<div className="you-line">You: {userText}</div>}
      <div className="line"><p aria-hidden="true">{shownLine}{shownLine.length<message.length&&<span className="caret"/>}</p></div>
      <p className="sr-only" aria-live="polite">{message}</p>

@@ -20,7 +20,13 @@
 
 /* Shelf button at home: the camera pushes in on the shelf before the memory card opens. */
 .stage{transition:transform .5s cubic-bezier(.3,.7,.2,1)}
-.stage.shelf-zoom{transform:translate(-50%,-50%) scale(2.1)!important;transform-origin:72% 26%}
+.stage.shelf-zoom{transform:translate(-50%,-50%) translate(-27%,18%) scale(2.7)!important;transform-origin:77% 22%}
+.stage.shelf-zoom .lw-hotspots,.stage.shelf-zoom .room-portal,.stage.shelf-zoom .thought{display:none}
+.stage.shelf-zoom .souvenir{cursor:pointer;animation:shelf-pick 1.2s ease-in-out infinite}
+@keyframes shelf-pick{50%{transform:translateY(-6%)}}
+.shelf-bar{position:fixed;z-index:30;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--cream,#f9efd3);border:3px solid var(--ink,#3a2e22);box-shadow:0 4px 0 var(--ink,#3a2e22);font:700 13px var(--hud,monospace);color:var(--ink,#3a2e22);white-space:nowrap}
+body:has(.shelf-bar) :is(.hud-bottom,.hud-top,.hud-tl,.hud-tr){visibility:hidden}
+@media (prefers-reduced-motion:reduce){.stage.shelf-zoom .souvenir{animation:none}}
 @media (prefers-reduced-motion:reduce){.stage{transition:none}}
 
 /* Phones: keep the Adventure chip clear of the wrapped clock chip. */
