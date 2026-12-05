@@ -62,10 +62,11 @@ Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 - [ ] Gemini-generated personal room artwork and new realm themes, saved and reused
 - [x] Unlockable furniture and a Decorate home panel (ten pieces, unlocked by quests, memories and levels)
 - [ ] Coins, inventory and a furniture shop
-- [ ] Level/theme-based decor and lifestyle pet (art exists in LivingWorld.tsx, not mounted)
+- [ ] Level/theme-based decor and lifestyle pet (App wiring ready in PR #13)
 - [x] Demo shared-venue presence with other avatars and movement (in-memory, 5-second TTL; not production multiplayer)
 - [x] Opt-in "Share my presence" in shared venues; other players get an opaque visitor id, never the player id
-- [ ] Secure public presence identities/assets, shared storage and fixed emotes
+- [x] Fixed Wave, Cheer and Coffee emotes in shared venues (code merged; UI verification pending)
+- [ ] Secure public presence identities/assets and cross-instance presence storage
 - [x] Buddy List: friend codes, requests, accept/decline/remove and an opt-in shared level and status
 - [ ] Realm visits and shared activities
 - [x] Shared real-world place catalog, demo office teleport and Home return (PR #7)
@@ -158,3 +159,8 @@ Talk to Pip → plan today's quests → confirm → log a completed real-life ac
 ---
 
 **Team workflow:** QJ directs the product; Codex owns design/frontend; Claude Code owns backend/Gemini/storage/deployment. Edsel may join for two-user testing. Always read the latest plan, contract, handoffs and PRs before starting work. Keep this checklist current and mark incomplete items only when the corresponding work is verified.
+
+
+### Final demo polish
+- [ ] Full-viewport scenery, mounted room hotspots, actual XP reward chest, furniture unlock notification, Hawker Centre and Marina Park — [PR #13](https://github.com/kohqingjia/qjxseljbl/pull/13), pending build/deploy verification.
+- [x] Full-body avatar generation validation and retry (merged; existing avatars may need a redraw).
