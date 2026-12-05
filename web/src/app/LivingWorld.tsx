@@ -4,8 +4,29 @@ import './living-world.css';
 type Attribute={key:string;name:string;points:number;level:number};
 export type HomeGrowth={level:number;theme?:string;attributes?:Attribute[];memoryCount?:number};
 const ink='#594a3b',sage='#91ad88',wood='#b88c63',cream='#f8e8c6',gold='#e9b23c';
+type PetRoam={x:number;y:number;flip:boolean;moving:boolean;dur:number};
+// Pet origin is its top-left; feet sit ~(26,24) below it, so these bounds keep the feet inside x 90-630, y 345-415.
+function usePetRoam():PetRoam{
+ const [s,setS]=useState<PetRoam>({x:430,y:367,flip:false,moving:false,dur:0});
+ useEffect(()=>{
+  if(typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  let x=430,y=367,flip=false,t:ReturnType<typeof setTimeout>;
+  const walk=()=>{
+   const nx=Math.round(64+Math.random()*540),ny=Math.round(321+Math.random()*70);
+   const dur=Math.max(.4,Math.hypot(nx-x,ny-y)/35);
+   if(nx!==x)flip=nx<x;
+   x=nx;y=ny;
+   setS({x,y,flip,moving:true,dur});
+   t=setTimeout(()=>{setS({x,y,flip,moving:false,dur:0});t=setTimeout(walk,1000+Math.random()*3000);},dur*1000);
+  };
+  t=setTimeout(walk,1000+Math.random()*3000);
+  return ()=>clearTimeout(t);
+ },[]);
+ return s;
+}
 export function HomeDecor({level,theme='study_nook',attributes=[],memoryCount=0}:HomeGrowth){
  const pet=[...attributes].filter(a=>a.level>=2).sort((a,b)=>b.points-a.points)[0];
+ const roam=usePetRoam();
  return <g aria-hidden="true" pointerEvents="none" shapeRendering="crispEdges">
   {/* Keep the left floor corner clear of the seven furniture slots and portal row. */}
   <g transform="translate(102 49)"><rect x="-79" y="-5" width="18" height="44" fill="#8d6b4b"/><rect x="-76" y="-2" width="12" height="38" fill="#f4e6c6"/><path d="M-73 29V12H-70V29M-73 17H-77V13H-73M-70 24H-65V20H-70" fill="#789870"/></g>
@@ -16,7 +37,7 @@ export function HomeDecor({level,theme='study_nook',attributes=[],memoryCount=0}
   {level>=3&&<g transform="translate(385 57)"><rect width="34" height="44" fill={ink}/><rect x="3" y="3" width="28" height="38" fill={cream}/><path d="M6 33V21l7-7 7 9 8-10v20z" fill={sage}/><rect x="23" y="7" width="5" height="5" fill={gold}/></g>}
   {level>=4&&<g transform="translate(198 353)"><rect x="0" y="0" width="23" height="25" fill="#8baba0" opacity=".65"/><rect y="20" width="23" height="5" fill={wood}/><path d="M10 21V6h3v15M10 12H4V8h6zM13 16h6v-5h-6z" fill="#5d9265"/><rect x="2" y="2" width="3" height="18" fill="#dce8d9"/></g>}
   {memoryCount>=5&&<g transform="translate(382 100)"><rect width="33" height="4" fill={wood}/><rect x="3" y="5" width="27" height="16" fill={ink}/><rect x="6" y="8" width="21" height="10" fill="#e8c16b"/><text x="16.5" y="16" fontSize="8" fill={ink} textAnchor="middle">5+</text></g>}
-  {pet&&<g transform="translate(430 367)"><ellipse cx="25" cy="22" rx="24" ry="5" fill="#655441" opacity=".23"/><g className="lw-pet"><Pet kind={pet.key}/></g></g>}
+  <g style={{transform:'translate('+roam.x+'px,'+roam.y+'px)',transition:roam.dur?'transform '+roam.dur+'s linear':'none'}}><ellipse cx="25" cy="22" rx="24" ry="5" fill="#655441" opacity=".23"/><g transform={roam.flip?'translate(52 0) scale(-1 1)':undefined}><g className={roam.moving?'lw-pet lw-pet-walk':'lw-pet'}><Pet kind={pet?pet.key:'fitness'}/></g></g></g>
  </g>;
 }
 function Pet({kind}:{kind:string}){
