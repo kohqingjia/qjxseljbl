@@ -14,6 +14,7 @@
 <p>
   <button id="start">Start with mic</button>
   <button id="startText">Start without mic</button>
+  <button id="mute" disabled>Mute</button>
   <button id="stop" disabled>Stop</button>
   <span id="state">idle</span>
 </p>
@@ -30,8 +31,17 @@
     if (finished) last[role] = null;
   }
   function begin(useMic) {
+    if (session) session.stop();   // never leave an older session (and its mic) running
     session = new LiveSession({ useMic, systemInstruction: "You are a friendly test assistant. Keep every reply to one short sentence." });
-    session.addEventListener("state", (e) => { $("state").textContent = e.detail; $("stop").disabled = e.detail === "closed"; });
+    const mine = session;
+    session.addEventListener("state", (e) => {
+      if (session !== mine) return;
+      const off = e.detail === "closed";
+      $("state").textContent = e.detail;
+      $("stop").disabled = $("mute").disabled = off;
+      $("start").disabled = $("startText").disabled = !off;
+      if (off) { $("mute").textContent = "Mute"; $("mic").value = $("model").value = 0; }
+    });
     session.addEventListener("transcript", (e) => line(e.detail.role, e.detail.text, e.detail.finished));
     session.addEventListener("turncomplete", () => { last = {}; });
     session.addEventListener("level", (e) => { $("mic").value = e.detail.mic; $("model").value = e.detail.model; });
@@ -41,5 +51,6 @@
   $("start").onclick = () => begin(true);
   $("startText").onclick = () => begin(false);
   $("stop").onclick = () => session && session.stop();
+  $("mute").onclick = () => { if (!session) return; session.setMuted(!session.muted); $("mute").textContent = session.muted ? "Unmute" : "Mute"; };
   $("f").onsubmit = (e) => { e.preventDefault(); session && session.sendText($("t").value); $("t").value = ""; };
 </script>

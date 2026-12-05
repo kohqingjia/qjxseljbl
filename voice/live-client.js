@@ -58,11 +58,14 @@ export class LiveSession extends EventTarget {
 
   async start() {
     if (this.state !== "idle" && this.state !== "closed") return;
+    const run = (this._run = (this._run || 0) + 1);
+    const alive = () => this._run === run;
     this._setState("connecting");
     try {
       // Audio contexts first, while we are still inside the user's click.
       this.playCtx = new AudioContext({ sampleRate: 24000 });
       await this.playCtx.audioWorklet.addModule(new URL("playback.worklet.js", BASE));
+      if (!alive()) return;
       this.player = new AudioWorkletNode(this.playCtx, "playback-processor");
       this.player.connect(this.playCtx.destination);
       this.player.port.onmessage = (e) => {
@@ -72,11 +75,18 @@ export class LiveSession extends EventTarget {
       };
 
       if (this.useMic) {
-        this.stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
         });
+        if (!alive()) {
+          // stop() was pressed while the permission prompt was open: release the mic immediately
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        this.stream = stream;
         this.micCtx = new AudioContext();
         await this.micCtx.audioWorklet.addModule(new URL("capture.worklet.js", BASE));
+        if (!alive()) return;
         this.capture = new AudioWorkletNode(this.micCtx, "capture-processor");
         this.micCtx.createMediaStreamSource(this.stream).connect(this.capture);
         this.capture.port.onmessage = (e) => {
@@ -90,6 +100,7 @@ export class LiveSession extends EventTarget {
 
       const res = await fetch(this.tokenUrl, { method: "POST" });
       const info = await res.json().catch(() => ({}));
+      if (!alive()) return;
       if (!res.ok || !info.token) throw new Error(info.error || info.detail || `Could not start a voice session (${res.status})`);
 
       this.ws = new WebSocket(`${info.wsUrl}?access_token=${encodeURIComponent(info.token)}`);
@@ -117,12 +128,11 @@ export class LiveSession extends EventTarget {
       };
       this.ws.onerror = () => this._fail("The voice connection failed.");
       this.ws.onclose = (e) => {
-        if (this.state !== "closed") {
-          if (!this.ready || (e.code !== 1000 && e.code !== 1005)) this._emit("error", { message: e.reason || `Voice session ended (code ${e.code}).` });
-          this.stop();
-        }
+        if (!this.ready || (e.code !== 1000 && e.code !== 1005)) this._emit("error", { message: e.reason || `Voice session ended (code ${e.code}).` });
+        this.stop();
       };
     } catch (err) {
+      if (!alive()) return;
       const denied = err && (err.name === "NotAllowedError" || err.name === "NotFoundError");
       this._fail(denied ? "Microphone access was blocked. Allow the mic for this site and try again." : String(err.message || err));
     }
@@ -142,6 +152,7 @@ export class LiveSession extends EventTarget {
     if (msg.toolCall) this._handleToolCall(msg.toolCall);
     const sc = msg.serverContent;
     if (!sc) return;
+    if (!this.player) return;
     if (sc.interrupted) this.player.port.postMessage("clear");
     for (const part of (sc.modelTurn && sc.modelTurn.parts) || []) {
       if (part.inlineData && part.inlineData.data) {
@@ -176,17 +187,34 @@ export class LiveSession extends EventTarget {
   }
 
   setMuted(muted) {
+    // Muting disables the mic track itself, so no audio leaves the device (not just "not sent").
     this.muted = !!muted;
+    if (this.stream) this.stream.getAudioTracks().forEach((t) => (t.enabled = !this.muted));
   }
 
   stop() {
-    if (this.state === "closed") return;
+    // Safe to call in any state, any number of times. Always releases the microphone.
+    this._run = (this._run || 0) + 1;
     this.ready = false;
-    this._setState("closed");
-    try { this.ws && this.ws.close(1000); } catch {}
-    try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch {}
-    try { this.micCtx && this.micCtx.close(); } catch {}
-    try { this.playCtx && this.playCtx.close(); } catch {}
+    const { ws, stream, micCtx, playCtx, capture, player } = this;
     this.ws = this.stream = this.micCtx = this.playCtx = this.capture = this.player = null;
+    if (capture) {
+      capture.port.onmessage = null;
+      try { capture.disconnect(); } catch {}
+    }
+    if (player) {
+      player.port.onmessage = null;
+      try { player.disconnect(); } catch {}
+    }
+    if (stream) stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+    if (ws) {
+      ws.onmessage = ws.onerror = ws.onclose = null;
+      try { ws.close(1000); } catch {}
+    }
+    if (micCtx) micCtx.close().catch(() => {});
+    if (playCtx) playCtx.close().catch(() => {});
+    this._levels = { mic: 0, model: 0 };
+    this._emit("level", { ...this._levels });
+    this._setState("closed");
   }
 }
