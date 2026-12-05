@@ -54,10 +54,23 @@ export function useWorld(): World | null {
   };
 }
 
+// Remember the last avatar for this player so a page refresh shows it straight away,
+// instead of flashing the default character while the game state loads.
+const AVATAR_KEY = (() => { try { return 'daylings-avatar:' + (localStorage.getItem('daylings-player') || ''); } catch { return ''; } })();
+let rememberedAvatar: string | null = (() => { try { return AVATAR_KEY ? localStorage.getItem(AVATAR_KEY) : null; } catch { return null; } })();
+if (rememberedAvatar) { const img = new Image(); img.src = rememberedAvatar; }
+
 /** The generated avatar, or null when there is none or it failed to load (the default sprite is used then). */
 export function useAvatarUrl(): string | null {
   const { profile, brokenAvatar } = useStore();
-  const url = profile?.avatarUrl;
+  let url = rememberedAvatar;
+  if (profile) {
+    url = profile.avatarUrl ?? null;
+    if (url !== rememberedAvatar) {
+      rememberedAvatar = url;
+      try { if (url) localStorage.setItem(AVATAR_KEY, url); else localStorage.removeItem(AVATAR_KEY); } catch { /* storage blocked */ }
+    }
+  }
   return url && url !== brokenAvatar ? url : null;
 }
 export function markAvatarBroken(url: string) { setStore({ brokenAvatar: url }); }
