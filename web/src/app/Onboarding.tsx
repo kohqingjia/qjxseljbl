@@ -1,0 +1,314 @@
+// Sign-up as character creation: name → focus → "let me see you" → drawing → reveal → into the room.
+// Also home to the generated-avatar sprite/portrait and the "New player" menu item.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { markAvatarBroken, useAvatarUrl, type Profile } from './playerStore';
+import './onboarding.css';
+
+type Focus = 'study' | 'fitness' | 'social' | 'creative' | 'work' | 'rest';
+type Step = 'name' | 'focus' | 'look' | 'drawing' | 'reveal';
+type Shot = { photo: string; levels: string[] };
+type Cam = 'starting' | 'live' | 'denied' | 'unavailable';
+
+const FOCI: { key: Focus; label: string; room: string; icon: string }[] = [
+  { key: 'study', label: 'Study', room: 'Study Nook', icon: 'M2 3h5v1h2V3h5v10H9v1H7v-1H2zM4 5v6h3V5zM9 5v6h3V5z' },
+  { key: 'fitness', label: 'Fitness', room: 'Active Den', icon: 'M1 6h2V4h2v8H3v-2H1zM5 7h6v2H5zM11 4h2v2h2v4h-2v2h-2z' },
+  { key: 'social', label: 'Friends', room: 'Cosy Lounge', icon: 'M3 3h4v1h2V3h4v1h1v4h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V8H2V4h1z' },
+  { key: 'creative', label: 'Creative', room: "Maker's Loft", icon: 'M11 2h2v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H5v1H2v-3h1v-2h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1z' },
+  { key: 'work', label: 'Work', room: "Builder's Studio", icon: 'M2 3h12v8H2zM4 5v4h8V5zM1 12h14v2H1z' },
+  { key: 'rest', label: 'Rest', room: 'Garden Room', icon: 'M7 2h4v1H9v1H8v2H7v3h1v2h1v1h2v1h3v1h-1v1H7v-1H5v-1H4v-2H3V6h1V4h1V3h2z' },
+];
+const DRAWING_LINES = ['Drawing you… hold still, this takes about fifteen seconds.', 'Sketching your outline, pixel by pixel…', 'Choosing your colours…', 'Adding the tiny details…'];
+const PLAYER_KEY = 'daylings-player';
+
+const Pixel = ({ d, size = 16 }: { d: string; size?: number }) => <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={d} /></svg>;
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data === null) {
+    const raw = data?.detail ?? data?.error;
+    const msg = Array.isArray(raw) ? raw.map(r => (r && typeof r.msg === 'string' ? r.msg : JSON.stringify(r))).join('; ') : raw;
+    throw new Error(typeof msg === 'string' ? msg : msg ? JSON.stringify(msg) : 'Request failed (' + res.status + ')');
+  }
+  return data as T;
+}
+
+function useTyped(text: string) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (reducedMotion()) { setN(text.length); return; }
+    setN(0);
+    let i = 0;
+    const id = window.setInterval(() => { i += 1; setN(i); if (i >= text.length) window.clearInterval(id); }, 20);
+    return () => window.clearInterval(id);
+  }, [text]);
+  return text.slice(0, n);
+}
+
+export default function Onboarding<S extends { profile?: Profile }>({ player, onDone }: { player: string; onDone: (state: S) => void }) {
+  const [step, setStep] = useState<Step>('name');
+  const [name, setName] = useState('');
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [mode, setMode] = useState<'camera' | 'describe'>('camera');
+  const [look, setLook] = useState('');
+  const [cam, setCam] = useState<Cam>('starting');
+  const [camTry, setCamTry] = useState(0);
+  const [shot, setShot] = useState<Shot | null>(null);
+  const [error, setError] = useState('');
+  const [drawError, setDrawError] = useState('');
+  const [result, setResult] = useState<S | null>(null);
+  const [imgBroken, setImgBroken] = useState(false);
+  const [lineIndex, setLineIndex] = useState(0);
+  const [quick, setQuick] = useState(false);
+  const created = useRef<S | null>(null);
+  const busy = useRef(false);
+  const alive = useRef(true);
+  const root = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const shutter = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  // The game behind is a backdrop only while signing up.
+  useEffect(() => {
+    const others = Array.from(root.current?.parentElement?.children ?? []).filter(el => el !== root.current);
+    others.forEach(el => el.setAttribute('inert', ''));
+    return () => others.forEach(el => el.removeAttribute('inert'));
+  }, []);
+
+  function stopCamera() { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; }
+  const camOn = step === 'look' && mode === 'camera';
+  useEffect(() => {
+    if (!camOn) return;
+    let cancelled = false;
+    setCam('starting');
+    if (!navigator.mediaDevices?.getUserMedia) { setCam('unavailable'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }).then(s => {
+      if (cancelled) { s.getTracks().forEach(t => t.stop()); return; }
+      stream.current = s;
+      const v = video.current;
+      if (v) { v.srcObject = s; void v.play().catch(() => { /* autoplay attribute covers it */ }); }
+      setCam('live');
+    }).catch((e: unknown) => {
+      if (cancelled) return;
+      const n = (e as { name?: string } | null)?.name;
+      setCam(n === 'NotAllowedError' || n === 'SecurityError' ? 'denied' : 'unavailable');
+    });
+    return () => { cancelled = true; stopCamera(); };
+  }, [camOn, camTry]);
+
+  useEffect(() => { if (cam === 'live' && camOn) shutter.current?.focus(); }, [cam, camOn]);
+
+  useEffect(() => {
+    if (step !== 'drawing') return;
+    setLineIndex(0);
+    const id = window.setInterval(() => setLineIndex(i => Math.min(DRAWING_LINES.length - 1, i + 1)), 5000);
+    return () => window.clearInterval(id);
+  }, [step]);
+
+  function back() {
+    if (busy.current) return;
+    setError('');
+    if (step === 'focus') setStep('name');
+    else if (step === 'look') { if (mode === 'describe') setMode('camera'); else if (!created.current) setStep('focus'); else setStep('reveal'); }
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  /** Creates the profile (first time) or redraws the avatar (after that). No source = no avatar, default character. */
+  async function submit(source: { photo?: string; look?: string }, from: Step, as?: { name: string; focus: Focus }) {
+    if (busy.current) return;
+    const hasSource = !!(source.photo || source.look);
+    if (created.current && !hasSource) { onDone(created.current); return; }
+    busy.current = true;
+    setError(''); setDrawError(''); setImgBroken(false); setQuick(!hasSource); setStep('drawing');
+    try {
+      if (!created.current) {
+        const r = await post<{ state: S; avatarError?: string | null }>('/api/onboard', { player, name: (as?.name ?? name).trim(), focus: as?.focus ?? focus ?? 'study', ...source });
+        if (!alive.current) return;
+        created.current = r.state;
+        if (!hasSource) { onDone(r.state); return; }
+        setResult(r.state);
+        setDrawError(r.avatarError || (r.state.profile?.avatarUrl ? '' : 'No drawing came back.'));
+      } else {
+        const r = await post<{ state: S }>('/api/avatar', { player, ...source });
+        if (!alive.current) return;
+        created.current = r.state;
+        setResult(r.state);
+        setDrawError(r.state.profile?.avatarUrl ? '' : 'No drawing came back.');
+      }
+      setStep('reveal');
+    } catch (e) {
+      if (!alive.current) return;
+      if (created.current) { setResult(created.current); setDrawError(errText(e)); setStep('reveal'); }
+      else { setError(errText(e)); setStep(from); }
+    } finally { busy.current = false; }
+  }
+
+  function capture() {
+    const v = video.current;
+    if (!v || !v.videoWidth || !v.videoHeight) { setError('The camera is not ready yet. Give it a moment.'); return; }
+    const scale = Math.min(1, 768 / Math.max(v.videoWidth, v.videoHeight));
+    const w = Math.max(1, Math.round(v.videoWidth * scale)), h = Math.max(1, Math.round(v.videoHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { setError('Could not take the photo on this device. Describe yourself instead.'); return; }
+    ctx.drawImage(v, 0, 0, w, h);
+    const photo = canvas.toDataURL('image/jpeg', 0.85);
+    // Chunkier and chunkier copies for the "turning into pixels" wait; they never leave the browser.
+    const levels = [40, 22, 12].map(n => {
+      const c = document.createElement('canvas');
+      c.width = n; c.height = Math.max(1, Math.round(n * h / w));
+      c.getContext('2d')?.drawImage(canvas, 0, 0, c.width, c.height);
+      return c.toDataURL('image/png');
+    });
+    setShot({ photo, levels });
+    void submit({ photo }, 'look');
+  }
+
+  function submitName(e: FormEvent) { e.preventDefault(); if (!name.trim()) return; setError(''); setStep('focus'); }
+  function submitLook(e: FormEvent) { e.preventDefault(); if (!look.trim()) return; setShot(null); void submit({ look: look.trim() }, 'look'); }
+  function retry() { setError(''); setMode(shot ? 'camera' : 'describe'); setCamTry(n => n + 1); setStep('look'); }
+
+  const avatarUrl = result?.profile?.avatarUrl;
+  const drawn = step === 'reveal' && !!avatarUrl && !drawError && !imgBroken;
+  const shownName = name.trim() || 'friend';
+  const line =
+    step === 'name' ? "Oh, hello! I'm Pip. What should I call you?"
+    : step === 'focus' ? 'Lovely to meet you, ' + shownName + '. What matters most to you right now?'
+    : step === 'look' ? (mode === 'describe' ? "Tell me what you look like and I'll draw from that." : created.current ? "Let's try once more. Let me see you." : 'Let me see you, so I can draw you into our world.')
+    : step === 'drawing' ? (quick ? 'Opening the door to your room…' : DRAWING_LINES[lineIndex])
+    : drawn ? 'There you are! Is that you?'
+    : "I couldn't draw you this time. You'll start as the default character.";
+  const typedLine = useTyped(line);
+  const stepNumber = step === 'name' ? 1 : step === 'focus' ? 2 : step === 'look' ? 3 : 4;
+  const camTrouble = cam === 'denied' ? 'The camera is blocked for this page. Describe yourself instead, or skip.' : cam === 'unavailable' ? 'No camera could be opened on this device. Describe yourself instead, or skip.' : '';
+
+  return <div className="ob" ref={root} role="dialog" aria-modal="true" aria-label="Create your character">
+    <div className="ob-col">
+      <ol className="ob-steps" aria-label={'Step ' + stepNumber + ' of 4'}>{[1, 2, 3, 4].map(n => <li key={n} className={n === stepNumber ? 'on' : n < stepNumber ? 'past' : ''} />)}</ol>
+
+      <div className="panel ob-dialogue">
+        <div className="portrait"><svg viewBox="0 0 80 80" aria-hidden="true"><image href="/daylings/pip-portrait.svg" width="80" height="80" /></svg></div>
+        <div className="ob-say">
+          <div className="nameplate">Pip</div>
+          <p aria-hidden="true">{typedLine}{typedLine.length < line.length && <span className="caret" />}</p>
+          <p className="sr-only" aria-live="polite">{line}</p>
+        </div>
+      </div>
+
+      {error && <div className="inline-error ob-error" role="alert">{error}</div>}
+
+      {step === 'name' && <form className="ob-body" onSubmit={submitName}>
+        <label className="ob-label" htmlFor="ob-name">Your name</label>
+        <input id="ob-name" className="field ob-input" autoFocus maxLength={20} autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" value={name} onChange={e => setName(e.target.value)} />
+        <div className="ob-actions">
+          <button type="button" className="ob-link" onClick={() => void submit({}, 'name', { name: 'Friend', focus: 'study' })}>Skip for now</button>
+          <button className="btn primary" disabled={!name.trim()}>Next</button>
+        </div>
+      </form>}
+
+      {step === 'focus' && <div className="ob-body">
+        <div className="ob-tiles">{FOCI.map((f, i) => <button key={f.key} className="ob-tile" autoFocus={focus ? focus === f.key : i === 0} aria-pressed={focus === f.key} onClick={() => { setFocus(f.key); setError(''); setStep('look'); }}>
+          <Pixel d={f.icon} size={32} /><b>{f.label}</b><small>{f.room}</small>
+        </button>)}</div>
+        <div className="ob-actions"><button className="btn" onClick={back}>Back</button></div>
+      </div>}
+
+      {step === 'look' && mode === 'camera' && <div className="ob-body">
+        <div className="ob-frame">
+          <video ref={video} className={cam === 'live' ? 'live' : ''} autoPlay playsInline muted aria-label="Camera preview" />
+          {cam === 'starting' && <p className="ob-frame-note">Waking the camera…</p>}
+          {camTrouble && <p className="ob-frame-note">{camTrouble}</p>}
+          <i className="c1" /><i className="c2" /><i className="c3" /><i className="c4" />
+        </div>
+        {cam === 'live' || cam === 'starting'
+          ? <button ref={shutter} className="ob-shutter" disabled={cam !== 'live'} aria-label="Take photo" onClick={capture}><span /></button>
+          : <button className="btn" onClick={() => setCamTry(n => n + 1)}>Try the camera again</button>}
+        <p className="ob-privacy">Your photo is used once to draw your character and is not saved.</p>
+        <div className="ob-actions">
+          <button className="btn" onClick={back}>Back</button>
+          <button className="btn" autoFocus={!!camTrouble} onClick={() => { setError(''); setMode('describe'); }}>Describe yourself instead</button>
+          <button className="ob-link" onClick={() => void submit({}, 'look')}>Skip</button>
+        </div>
+      </div>}
+
+      {step === 'look' && mode === 'describe' && <form className="ob-body" onSubmit={submitLook}>
+        <label className="ob-label" htmlFor="ob-look">What do you look like?</label>
+        <input id="ob-look" className="field ob-input" autoFocus maxLength={160} placeholder="short black hair, glasses, green hoodie" value={look} onChange={e => setLook(e.target.value)} />
+        <div className="ob-actions">
+          <button type="button" className="btn" onClick={back}>Use the camera</button>
+          <button type="button" className="ob-link" onClick={() => void submit({}, 'look')}>Skip</button>
+          <button className="btn primary" disabled={!look.trim()}>Draw me</button>
+        </div>
+      </form>}
+
+      {step === 'drawing' && <div className="ob-body">
+        <div className={'ob-frame drawing' + (quick ? ' quick' : '')}>
+          {!quick && shot && <><img className="shot" src={shot.photo} alt="" />{shot.levels.map((src, i) => <img key={i} className={'px px' + i} src={src} alt="" />)}</>}
+          {!quick && !shot && <p className="ob-frame-note quote">{look.trim()}</p>}
+          {!quick && <><span className="ob-lines" /><span className="ob-scan" /></>}
+          <i className="c1" /><i className="c2" /><i className="c3" /><i className="c4" />
+        </div>
+        <div className="ob-wait" role="status"><span /><span /><span /><b className="sr-only">Working</b></div>
+      </div>}
+
+      {step === 'reveal' && <div className="ob-body">
+        <div className={'ob-frame reveal' + (drawn ? '' : ' plain')}>
+          {drawn && avatarUrl
+            ? <><img key={avatarUrl} className="ob-avatar" src={avatarUrl} alt="Your pixel character" onError={() => setImgBroken(true)} /><span className="ob-flash" /></>
+            : <svg className="ob-default" viewBox="0 0 112 112" aria-label="The default character"><image href="/daylings/pip-frames.svg" width="896" height="112" /></svg>}
+          <span className="ob-floor" />
+        </div>
+        {!drawn && (drawError || imgBroken) && <div className="inline-error ob-error" role="alert">{drawError || 'The drawing could not be loaded.'}</div>}
+        <div className="ob-actions">
+          <button className="btn" onClick={retry}>Try again</button>
+          <button className="btn primary" autoFocus onClick={() => { if (result) onDone(result); }}>{drawn ? "That's me!" : 'Continue'}</button>
+        </div>
+      </div>}
+    </div>
+  </div>;
+}
+
+/** The generated avatar as the room character. Sits in the same 112×112 cell as the default sprite atlas. */
+export function AvatarSprite({ url, mood, walking }: { url: string; mood: string; walking: boolean }) {
+  return <g className={'avatar-sprite mood-' + mood + (walking ? ' walking' : '')}>
+    <ellipse className="avatar-shadow" cx="56" cy="107" rx="21" ry="3" />
+    <g className="avatar-body">
+      <image href={url} x="30" y="5" width="52" height="102" preserveAspectRatio="xMidYMax meet" style={{ imageRendering: 'pixelated' }} onError={() => markAvatarBroken(url)} />
+    </g>
+  </g>;
+}
+
+/** Dialogue portrait: the top of the generated avatar, or whatever is passed in when there is none. */
+export function AvatarPortrait({ children }: { children: ReactNode }) {
+  const url = useAvatarUrl();
+  if (!url) return <>{children}</>;
+  return <img className="avatar-portrait" src={url} alt="" draggable={false} onError={() => markAvatarBroken(url)} />;
+}
+
+/** Menu item: switch this browser to a brand-new player (new id → onboarding). Confirms in place. */
+export function NewPlayerMenuItem({ disabled }: { disabled?: boolean }) {
+  const [ask, setAsk] = useState(false);
+  const [error, setError] = useState('');
+  function go() {
+    try {
+      localStorage.setItem(PLAYER_KEY, crypto.randomUUID());
+      window.location.reload();
+    } catch (e) { setError('Could not start a new player here: ' + errText(e)); }
+  }
+  if (!ask) return <button className="menu-item" disabled={disabled} onClick={() => setAsk(true)}>New player</button>;
+  return <div className="menu-confirm">
+    <p className="menu-ask">Start as a new player in this browser? The current room stays saved on the server, but this browser will no longer open it.</p>
+    {error && <p className="menu-ask menu-error" role="alert">{error}</p>}
+    <button className="menu-item danger" autoFocus onClick={go}>Yes, new player</button>
+    <button className="menu-item" onClick={() => setAsk(false)}>Cancel</button>
+  </div>;
+}

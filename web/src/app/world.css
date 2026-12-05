@@ -1,0 +1,88 @@
+/* Living window, room lighting, HUD clock and home-theme tint. */
+
+/* HUD clock: hangs under the level panel */
+.world-clock{position:absolute;left:-3px;top:calc(100% + 9px);padding:4px 8px;font-family:var(--hud);font-size:11px;line-height:1.35;white-space:nowrap;max-width:calc(100vw - 24px)}
+.world-line{overflow:hidden;text-overflow:ellipsis}
+.world-line b{font-size:12px}
+.room-label{font-size:10px;font-weight:700;color:var(--sage-dark);overflow:hidden;text-overflow:ellipsis}
+
+/* Sky bands by phase (top to horizon) */
+.win .sky-1,.win .sky-2,.win .sky-3,.win .sky-4{fill:#b9d9e4}
+.win-day .sky-4{fill:#c8e2e8}
+.win-dawn .sky-1{fill:#bcd9e6}.win-dawn .sky-2{fill:#d6dfd8}.win-dawn .sky-3{fill:#f1d9be}.win-dawn .sky-4{fill:#f7c5a2}
+.win-dusk .sky-1{fill:#6a5a9c}.win-dusk .sky-2{fill:#a8689a}.win-dusk .sky-3{fill:#e0875f}.win-dusk .sky-4{fill:#f4a55c}
+.win-night .sky-1{fill:#1c2547}.win-night .sky-2{fill:#222d54}.win-night .sky-3{fill:#283560}.win-night .sky-4{fill:#2f3e6b}
+
+.win .sun{fill:#fae2a0}
+.win-dawn .sun{fill:#fbd9a6}
+.win-dusk .sun{fill:#f9c66a}
+.win .moon rect{fill:#f3edcf}
+.win .moon .moon-bite{fill:#1c2547}
+.win-overcast .moon{opacity:.35}
+.win .stars rect{fill:#f6f0d2}
+.win .star.s0{animation:twinkle 2.6s steps(2,end) infinite}
+.win .star.s1{animation:twinkle 3.8s steps(2,end) -1.2s infinite}
+
+.win .clouds{fill:#f3f6e7;animation:cloud-drift 80s steps(40,end) infinite alternate}
+.win-dawn .clouds{fill:#fbe9d8}
+.win-dusk .clouds{fill:#f3b9a0}
+.win-night .clouds{fill:#46527a}
+.win-overcast .clouds{fill:#c3c9c9;animation-duration:50s}
+.win-overcast.win-dusk .clouds{fill:#9c8a9c}
+.win-overcast.win-night .clouds{fill:#3a4468}
+.win-storm .clouds{fill:#8a9197}
+.win-storm.win-night .clouds{fill:#30385a}
+
+.win .hill-far{fill:#97b68a}.win .hill-near{fill:#6f9b74}
+.win-dawn .hill-far{fill:#a3b392}.win-dawn .hill-near{fill:#7a9a78}
+.win-dusk .hill-far{fill:#7a6f8a}.win-dusk .hill-near{fill:#56557a}
+.win-night .hill-far{fill:#2b3a5a}.win-night .hill-near{fill:#1f2c48}
+
+/* Weather */
+.win .haze{fill:#8f9aa3;opacity:.42}
+.win-drizzle .haze{opacity:.3}
+.win-storm .haze{fill:#5d6672;opacity:.55}
+.win-fog .haze{fill:#e7e9e1;opacity:.66}
+.win-night .haze{fill:#10162c;opacity:.4}
+.win-night.win-fog .haze{fill:#7d859c;opacity:.5}
+.win .fog-bands{fill:#f4f5ee;opacity:.6;animation:cloud-drift 36s steps(18,end) infinite alternate}
+.win-night .fog-bands{fill:#a2a9bd;opacity:.4}
+.win .rain{fill:#eef6f8;opacity:.8;animation:rain-fall .7s steps(17,end) infinite}
+.win-drizzle .rain{opacity:.6;animation-duration:1.5s}
+.win-storm .rain{animation-duration:.5s}
+.win-night .rain{fill:#b9c6de}
+.win .droplets{fill:#e3f1f4;opacity:.85;animation:droplet 5s steps(10,end) infinite}
+.win .flash{fill:#fdfbe8;opacity:0;animation:storm-flash 7s step-end infinite}
+@keyframes twinkle{50%{opacity:.25}}
+@keyframes cloud-drift{from{transform:translateX(-24px)}to{transform:translateX(24px)}}
+@keyframes rain-fall{from{transform:translateY(0)}to{transform:translateY(119px)}}
+@keyframes droplet{0%{transform:translateY(0)}70%{transform:translateY(0)}100%{transform:translateY(10px);opacity:0}}
+@keyframes storm-flash{0%{opacity:0}62%{opacity:.85}63%{opacity:0}65%{opacity:.55}67%{opacity:0}100%{opacity:0}}
+
+/* Room lighting by phase. The letterbox colour is the room colour under the same tint. */
+.ambience .amb-tint{fill:none}
+.amb-dawn .amb-tint{fill:#f7c9a8;opacity:.08}
+.amb-dusk .amb-tint{fill:#e08a50;opacity:.12}
+.amb-night .amb-tint{fill:#1d2148;opacity:.3}
+.lamp-glow path,.lamp-glow rect{fill:#ffd98a;opacity:.14}
+.lamp-glow rect{fill:#fff3c4;opacity:.7}
+.lamp-glow{animation:lamp 3.2s steps(2,end) infinite}
+@keyframes lamp{50%{opacity:.86}}
+:root[data-phase='dawn'] .game{background:#f1e4c9}
+:root[data-phase='dusk'] .game{background:#eedbbd}
+:root[data-phase='night'] .game{background:#b1aba4}
+
+/* Home theme: a light wall tint per starting room (study_nook keeps the default sage) */
+:root[data-home='active_den'] .room-art>rect[fill='url(#wall)']{filter:hue-rotate(75deg) saturate(1.25)}
+:root[data-home='cosy_lounge'] .room-art>rect[fill='url(#wall)']{filter:hue-rotate(-62deg) saturate(1.5) brightness(1.04)}
+:root[data-home='makers_loft'] .room-art>rect[fill='url(#wall)']{filter:hue-rotate(-42deg) saturate(1.9)}
+:root[data-home='builders_studio'] .room-art>rect[fill='url(#wall)']{filter:hue-rotate(110deg) saturate(.45) brightness(.97)}
+:root[data-home='garden_room'] .room-art>rect[fill='url(#wall)']{filter:saturate(1.7) brightness(.97)}
+
+@media(max-width:640px){
+  .world-clock{font-size:10px;padding:3px 6px;max-width:178px;white-space:normal}
+  .world-line b{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .win .clouds,.win .fog-bands,.win .rain,.win .droplets,.win .flash,.win .star,.lamp-glow{animation:none!important}
+}

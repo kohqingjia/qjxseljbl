@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RoomPreview, { spotPosition, type SpriteMood } from './RoomPreview';
+import Onboarding, { AvatarPortrait, NewPlayerMenuItem } from './Onboarding';
+import { WorldClock, WorldSync } from './WorldLayer';
+import type { Profile, World } from './playerStore';
 
 type Category = 'study'|'work'|'fitness'|'social'|'food'|'rest'|'chores'|'creative'|'other';
 type Priority = 'high'|'medium'|'low';
 type DraftQuest = { title:string; category:Category; effort:number; minutes:number; priority:Priority };
 type Quest = DraftQuest & { id:string; status:'active'|'done'; day:string; rewardXp:number };
 type Memory = { id:string; title:string; category:Category; note:string; date:string; questIds:string[]; souvenir:{kind:string;emoji:string;label:string;imageUrl?:string} };
-type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[]};
+type GameState = {playerId:string;sprite:{name:string;level:number;xp:number;xpToNext:number;mood:string;spot:string};quests:Quest[];memories:Memory[];profile?:Profile;world?:World};
 type Activity = {summary:string;category:Category;questIds:string[];questTitles:string[];memoryTitle:string};
 type Preview = {kind:'quests';quests:DraftQuest[]} | {kind:'activity';activity:Activity};
 type VoiceState = 'idle'|'connecting'|'listening'|'speaking'|'closed';
@@ -197,6 +200,7 @@ export default function App(){
    </div>}
   </div>
 
+  <WorldSync world={state.world} profile={state.profile}/>
   <div className="hud hud-tl panel">
    <div className="level-badge" aria-label={'Level '+sprite.level}><small>LV</small><b>{sprite.level}</b></div>
    <div className="xp">
@@ -205,6 +209,7 @@ export default function App(){
     <div className="xp-num">{shownXp}/{sprite.xpToNext} XP</div>
    </div>
    {fx&&fx.xp>0&&<div key={fx.key} className="xp-gain" role="status">+{fx.xp} XP</div>}
+   <WorldClock/>
   </div>
 
   <div className="hud hud-tr">
@@ -227,7 +232,7 @@ export default function App(){
 
   <div className="hud hud-bottom">
    <div className="panel dialogue">
-    <div className="portrait"><Portrait/></div>
+    <div className="portrait"><AvatarPortrait><Portrait/></AvatarPortrait></div>
     <div className="dialogue-body">
      <div className="nameplate">{sprite.name}{stateLabel&&<span> · {stateLabel}</span>}</div>
      {running&&userText&&<div className="you-line">You: {userText}</div>}
@@ -253,6 +258,7 @@ export default function App(){
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>{setMenuOpen(false);manualActivity();}}>Log a moment</button>
       <a className="menu-item" href="/daylings/assets.html" target="_blank" rel="noopener noreferrer" style={{display:"block",textDecoration:"none"}}>Assets ↗</a>
       <button className="menu-item" disabled={!loaded||busy} onClick={()=>setConfirmReset(true)}>Reset demo</button>
+      <NewPlayerMenuItem disabled={busy}/>
      </>:<>
       <p className="menu-ask">Reset the room, quests and memories?</p>
       <button className="menu-item danger" disabled={busy} onClick={()=>void reset()}>Yes, reset</button>
@@ -287,5 +293,7 @@ export default function App(){
    </div>}
    <div className="sheet-actions"><button type="button" className="btn" disabled={busy} onClick={cancel}>Not now</button><button className="btn primary" disabled={busy||!loaded} type="submit">{busy?'Saving…':preview.kind==='quests'?'Accept quests':'Keep this memory'}</button></div></form>
   </section></div>}
+
+  {loaded&&!state.profile?.onboarded&&<Onboarding player={player} onDone={(next:GameState)=>{applyState(next);setMessage('Welcome home'+(next.profile?.name?', '+next.profile.name:'')+'! What adventure shall we go on today?');void refreshConfig();}}/>}
  </div>;
 }

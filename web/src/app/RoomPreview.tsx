@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { AvatarSprite } from './Onboarding';
+import { RoomAmbience, WindowScene } from './WorldLayer';
+import { useAvatarUrl } from './playerStore';
 
 export type SpriteMood = 'idle' | 'listening' | 'talking' | 'celebrating';
 
@@ -9,6 +12,7 @@ function Pip({ mood, audioLevel, spot }: { mood: SpriteMood; audioLevel: number;
   const [walking,setWalking]=useState(false);
   const [direction,setDirection]=useState(1);
   const [tick,setTick]=useState(0);
+  const avatar=useAvatarUrl();
   useEffect(()=>{
     const timer=window.setInterval(()=>setTick(v=>(v+1)%60),180);
     return ()=>window.clearInterval(timer);
@@ -24,9 +28,10 @@ function Pip({ mood, audioLevel, spot }: { mood: SpriteMood; audioLevel: number;
   },[spot]);
   const frame=mood==='celebrating'?6:walking?4+tick%2:mood==='talking'?(audioLevel>.035?3:0):mood==='listening'?2:tick%24===23?1:0;
   return <g transform={direction<0?'translate(112 0) scale(-1 1)':undefined}>
+    {avatar?<AvatarSprite url={avatar} mood={mood} walking={walking}/>:
     <svg width="112" height="112" viewBox={(frame*112)+' 0 112 112'} overflow="hidden">
       <image href="/daylings/pip-frames.svg" width="896" height="112" style={{imageRendering:'pixelated'}}/>
-    </svg>
+    </svg>}
   </g>;
 }
 
@@ -54,11 +59,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <rect x="59" y="44" width="196" height="148" fill="#745b42"/>
       <rect x="64" y="49" width="186" height="137" fill="#f4ddb0"/>
       <g clipPath="url(#window-clip)">
-        <rect x="70" y="62" width="174" height="119" fill="#b9d9e4"/>
-        <rect x="194" y="70" width="27" height="27" fill="#fae2a0"/>
-        <path d="M74 87H93V82H114V87H127V96H74Z M151 105H166V99H190V105H201V114H151Z" fill="#f3f6e7"/>
-        <path d="M70 150H91V137H115V128H139V144H168V133H194V146H220V135H244V181H70Z" fill="#97b68a"/>
-        <path d="M70 164H103V152H128V159H153V146H180V160H210V151H244V181H70Z" fill="#6f9b74"/>
+        <WindowScene/>
       </g>
       <rect x="151" y="56" width="8" height="128" fill="#f7e5c0"/>
       <rect x="70" y="116" width="174" height="8" fill="#f7e5c0"/>
@@ -119,6 +120,7 @@ export default function RoomPreview({ mood, spot = 'room', audioLevel = 0 }: { m
       <path d="M677 280V238H682V280ZM677 263H662V251H653V239H670V250H677ZM682 257H695V247H704V233H690V246H682ZM677 243H670V226H679V215H688V233H682V243Z" fill="#628f63"/>
       <path d="M661 240H667V249H661ZM690 236H696V245H690Z" fill="#91b77e"/>
     </g>
+    <RoomAmbience/>
     <g className="sprite-position" style={{transform: `translate(${position[0] - 14}px, ${position[1] - 31}px) scale(1.3)`}}><Pip mood={mood} audioLevel={audioLevel} spot={spot}/></g>
     <g opacity=".9" fill="#f8e6b2"><rect x="270" y="219" width="4" height="4"/><rect x="283" y="231" width="3" height="3"/><rect x="414" y="195" width="4" height="4"/></g>
   </svg>;
