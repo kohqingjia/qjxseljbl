@@ -47,6 +47,10 @@ _db_failed = False
 
 def db():
     global _db, _db_failed
+    if _db is None and not _db_failed and os.environ.get("DATA_DIR"):
+        from .filestore import FileStore
+
+        _db = FileStore(os.environ["DATA_DIR"])
     if _db is None and not _db_failed:
         try:
             from google.cloud import firestore
@@ -81,7 +85,7 @@ def _load(player_id: str) -> dict | None:
 
 
 def storage_status() -> str:
-    return "firestore" if db() is not None else "memory"
+    return "memory" if db() is None else "files" if os.environ.get("DATA_DIR") else "firestore"
 
 
 def xp_for_level(level: int) -> int:
@@ -452,6 +456,10 @@ class SouvenirIn(BaseModel):
 
 def vertex():
     global _vertex
+    if os.environ.get("GEMINI_VIA_KEY"):  # hosted outside Google Cloud: every call goes through the API key
+        from .main import client
+
+        return client()
     if _vertex is None:
         from google import genai
 

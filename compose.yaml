@@ -1,0 +1,23 @@
+# Self-hosted deployment (a VPS behind Caddy). Cloud Run uses the Dockerfile directly.
+services:
+  daylings:
+    build: .
+    container_name: daylings
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+      GEMINI_VIA_KEY: "1"
+      PORT: "8080"
+    volumes:
+      - daylings-data:/data
+    networks: [proxy]
+    mem_limit: 768m
+volumes:
+  daylings-data:
+networks:
+  proxy:
+    name: stardyhub_default
+    external: true

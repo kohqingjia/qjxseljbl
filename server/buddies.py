@@ -78,6 +78,9 @@ def _transaction(operation):
     d = db()
     if d is None:
         fail(503, "Buddy List storage is temporarily unavailable.")
+    if hasattr(d, "lock"):  # file store: one operation at a time
+        with d.lock:
+            return operation(d.transaction(), d.collection(COLLECTION))
     try:
         @firestore.transactional
         def run(tx):
