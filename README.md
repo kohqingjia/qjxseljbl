@@ -6,7 +6,7 @@ A cosy pixel-art life simulation powered by Gemini. Your miniature human charact
 
 Built for **JustBuildLah — Gemini 4 for Everyone**, 5 December 2026.
 
-[Play Daylings](https://daylings-654490727807.asia-southeast1.run.app) · [Asset workbench](https://daylings-654490727807.asia-southeast1.run.app/daylings/assets.html) · [Full product roadmap](PLAN.md) · [API contract](AGENTS.md)
+[Play Daylings](https://daylings.kohqingjia.io) · [Asset workbench](https://daylings.kohqingjia.io/daylings/assets.html) · [Full product roadmap](PLAN.md) · [API contract](AGENTS.md)
 
 > **Progress snapshot:** 5 December 2026. This checklist describes the latest reviewed code on `main`, not unmerged branches. Checked boxes indicate merged implementations; backend-ready features are listed separately from fully integrated gameplay. A merged feature may still require deployment or end-to-end verification. Update this tracker as PRs merge and tests pass.
 
